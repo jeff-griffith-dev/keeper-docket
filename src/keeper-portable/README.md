@@ -1,19 +1,26 @@
+# keeper-portable
 
-# stack-portable README
-Python/FastAPI/Slack stack
+Python / Flask / Slack Bolt intake and staging service for Keeper (`INT-001`, ADR-008).
 
----
+## How it works
+1. A transcript arrives via Slack mention/file share or `keeper-web` (`POST /proposals`).
+2. Keeper extracts commitments using the versioned prompt (`prompts/extract_commitments.v1.md`), validates JSON against the v1 schema (`src/keeper/schema.py`), and anchors relative dates to the meeting date.
+3. The proposal is persisted in SQLite (`keeper-staging.db`). **Nothing is written to Docket yet.**
+4. A human reviews, edits, resolves owners (`GET /users`), reconciles carried-forward Draft items, and confirms in **keeper-web** (`/app/review`).
+5. On confirmation (`POST /proposals/{id}/commit`), Keeper writes to Docket through its public API only.
 
-## Prerequisites (from requirements.txt)
+## Setup
+```bash
+cd src/keeper-portable
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy env.template .env   # fill in your values
+python run.py            # http://localhost:3000
+```
 
-- slack-bolt>=1.18.0
-- anthropic>=0.25.0
-- httpx>=0.27.0
-- python-dotenv>=1.0.0
-- uvicorn>=0.29.0
-
----
-
-Keeper is the client side of the Keeper-Docket pair. 
-
-This implementation can be connected to Slack. You can pass a transcript to it via a mention in a channel and Keeper will identify assignments, make a reasonable guess at inferred dates (such as, what does "next week" mean), commit them to Docket and provide a summary that you can verify. 
+## Tests & Evals
+```bash
+python -m unittest discover -s tests -v
+python evals/run_evals.py --dry-run
+python evals/run_evals.py   # requires ANTHROPIC_API_KEY in .env
+```

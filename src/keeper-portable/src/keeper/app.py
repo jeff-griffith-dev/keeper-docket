@@ -1,317 +1,187 @@
 """
-Keeper — Slack Bolt app.
-Listens for mentions and file shares, extracts commitments,
-writes them to Docket.
+Keeper — intake service and Slack Bolt adapter (ADR-008).
+
+Channels (Slack) are intake and status surfaces only:
+- Extracts commitments anchored to the meeting date
+- Stages a persistent proposal in SQLite
+- Replies with a link to review and confirm in keeper-web
+
+Nothing is written to Docket until a human confirms the proposal in keeper-web.
 """
-import os
+from __future__ import annotations
+
 import logging
+import os
 import re
-from datetime import datetime, timezone
+from typing import Any
 
-from slack_bolt import App
-from slack_bolt.adapter.socket_mode import SocketModeHandler
+import httpx
 
-from keeper import claude, docket
+from keeper import claude, docket, reconcile
+from keeper.schema import parse_meeting_date_from_transcript
+from keeper.staging import StagingStore
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = App(
-    token=os.environ["SLACK_BOT_TOKEN"],
-    signing_secret=os.environ["SLACK_SIGNING_SECRET"]
-)
 
-# ── Pending extractions ───────────────────────────────────────────
-# Keyed by (channel, thread_ts) → {"extraction": dict, "series_options": list}
-_pending: dict[tuple, dict] = {}
+def review_url_for(proposal_id: str) -> str:
+    web_base = os.environ.get("KEEPER_WEB_URL", "http://localhost:3001").rstrip("/")
+    return f"{web_base}/app/review?id={proposal_id}"
 
 
-# ── Helpers ───────────────────────────────────────────────────────
+def stage_transcript(
+    *,
+    transcript: str,
+    source_channel: str,
+    store: StagingStore,
+    series_id: str | None = None,
+    meeting_date: str | None = None,
+    channel_ref: str | None = None,
+    extractor: Any = claude.extract_commitments,
+    docket_client: Any = docket,
+) -> dict[str, Any]:
+    """
+    Extract commitments from a transcript and persist a `pending_review` proposal.
+    Fetches user and Draft Minutes context from Docket purely for non-binding
+    review suggestions; never mutates Docket.
+    """
+    effective_date = meeting_date or parse_meeting_date_from_transcript(transcript)
+    extraction = extractor(transcript=transcript, meeting_date=effective_date)
+    if effective_date and not extraction.get("meeting_date"):
+        extraction["meeting_date"] = effective_date
 
-def _post(client, channel: str, thread_ts: str | None, text: str):
-    client.chat_postMessage(
-        channel=channel,
-        thread_ts=thread_ts,
-        text=text
+    users: list[dict[str, Any]] = []
+    draft_minutes: dict[str, Any] | None = None
+    try:
+        users = docket_client.list_users()
+        if series_id:
+            draft_minutes = docket_client.get_draft_minutes(series_id)
+        else:
+            active_series = [s for s in docket_client.list_series() if s.get("status") == "Active"]
+            if len(active_series) == 1:
+                series_id = active_series[0]["id"]
+                draft_minutes = docket_client.get_draft_minutes(series_id)
+    except Exception as exc:
+        # Staging must still succeed even if Docket is momentarily unreachable.
+        logger.warning("Could not fetch Docket context for suggestions: %s", exc)
+
+    review_items = reconcile.build_review_items(
+        extraction,
+        users=users,
+        draft_minutes=draft_minutes,
+    )
+
+    return store.create_proposal(
+        source_channel=source_channel,
+        raw_transcript=transcript,
+        extraction=extraction,
+        review_items=review_items,
+        meeting_date=extraction.get("meeting_date") or effective_date,
+        series_id=series_id,
+        channel_ref=channel_ref,
     )
 
 
-def _scheduled_for_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def _post(client: Any, channel: str, thread_ts: str | None, text: str) -> None:
+    client.chat_postMessage(channel=channel, thread_ts=thread_ts, text=text)
 
 
-def _match_deferred_item(new_title: str, deferred_items: list[dict]) -> str | None:
-    if not deferred_items:
-        return None
-    new_words = set(new_title.lower().split())
-    stop_words = {"the", "a", "an", "and", "or", "to", "with", "for",
-                  "of", "in", "on", "by", "all", "it"}
-    new_words -= stop_words
-    best_id = None
-    best_score = 0
-    for item in deferred_items:
-        existing_words = set(item["title"].lower().split()) - stop_words
-        overlap = len(new_words & existing_words)
-        if overlap >= 2 and overlap > best_score:
-            best_score = overlap
-            best_id = item["id"]
-    return best_id
-
-
-def _ask_series_selection(
-    client, channel: str, thread_ts: str,
-    extraction: dict, active_series: list[dict]
-) -> None:
-    """Post a numbered series selection prompt and park the extraction."""
-    _pending[(channel, thread_ts)] = {
-        "extraction": extraction,
-        "series_options": active_series
-    }
-    lines = ["I found multiple active series. Which one does this transcript belong to?\n"]
-    for i, s in enumerate(active_series, start=1):
-        lines.append(f"  {i}. {s['name']}")
-    lines.append(f"  {len(active_series) + 1}. Create a new series")
-    lines.append("\nReply with the number.")
-    _post(client, channel, thread_ts, "\n".join(lines))
-
-
-def _write_to_docket(
-    client, channel: str, thread_ts: str,
-    extraction: dict, series_id: str
-) -> None:
-    """Phase 2: Create minutes, carry-forward, write items."""
-    try:
-        minutes = docket.create_minutes(
-            series_id=series_id,
-            scheduled_for=_scheduled_for_now()
-        )
-        minutes_id = minutes["id"]
-
-        deferred_items = docket.get_deferred_items_from_previous_minutes(
-            series_id=series_id,
-            current_minutes_id=minutes_id
-        )
-        logger.info("Found %d deferred item(s) for carry-forward", len(deferred_items))
-
-    except Exception as e:
-        logger.error("Docket minutes creation failed: %s", e)
-        _post(client, channel, thread_ts,
-              f":x: Couldn't create the meeting record in Docket. Error: {e}")
-        return
-
-    stub_user_id = os.environ["DOCKET_STUB_USER_ID"]
-    written = 0
-    errors = []
-
-    for topic_data in extraction.get("topics", []):
-        try:
-            topic = docket.create_topic(
-                minutes_id=minutes_id,
-                title=topic_data["title"],
-                topic_type=topic_data.get("type", "Discussion")
-            )
-            topic_id = topic["id"]
-            for item_data in topic_data.get("action_items", []):
-                try:
-                    source_id = _match_deferred_item(
-                        item_data["title"], deferred_items
-                    )
-                    if source_id:
-                        logger.info("Carry-forward: '%s' → %s",
-                                    item_data["title"], source_id)
-                    docket.create_action_item(
-                        topic_id=topic_id,
-                        title=item_data["title"],
-                        responsible_id=stub_user_id,
-                        due_date=item_data.get("due_date"),
-                        priority=item_data.get("priority", 2),
-                        source_action_item_id=source_id
-                    )
-                    written += 1
-                except Exception as e:
-                    errors.append(f"Item '{item_data['title']}': {e}")
-        except Exception as e:
-            errors.append(f"Topic '{topic_data['title']}': {e}")
-
-    summary = claude.summarize_extraction(extraction)
-    _post(client, channel, thread_ts, summary)
-
-    if errors:
-        error_text = "\n".join(f"  • {e}" for e in errors)
-        _post(client, channel, thread_ts,
-              f":warning: Some items couldn't be written:\n{error_text}")
-
-    logger.info("Wrote %d action items to Docket minutes %s", written, minutes_id)
-
-
-def _process_transcript(
+def _handle_slack_transcript(
     transcript: str,
     channel: str,
     thread_ts: str,
-    client
+    client: Any,
+    store: StagingStore,
 ) -> None:
-    """Phase 1: Extract commitments, resolve series, then write or ask."""
-    _post(client, channel, thread_ts,
-          "Reading the transcript… :hourglass_flowing_sand:")
-
-    # Step 1: Extract
+    _post(client, channel, thread_ts, "Reading the transcript and staging a proposal for review…")
     try:
-        extraction = claude.extract_commitments(transcript)
-    except Exception as e:
-        logger.error("Extraction failed: %s", e)
-        _post(client, channel, thread_ts,
-              f":x: Couldn't extract commitments. Error: {e}")
-        return
-
-    if not extraction.get("topics"):
-        _post(client, channel, thread_ts,
-              "I read the transcript but didn't find any commitments to record.")
-        return
-
-    # Step 2: Resolve series
-    try:
-        active_series = [s for s in docket.list_series() if s["status"] == "Active"]
-    except Exception as e:
-        logger.error("Series lookup failed: %s", e)
-        _post(client, channel, thread_ts,
-              f":x: Couldn't reach Docket to look up series. Error: {e}")
-        return
-
-    if len(active_series) == 0:
-        # No series exist — create one named from the transcript
-        try:
-            meeting_name = extraction.get("meeting_name", "New Meeting Series")
-            series = docket.create_series(name=meeting_name)
-            logger.info("Created first series: %s", series["id"])
-            _write_to_docket(client, channel, thread_ts, extraction, series["id"])
-        except Exception as e:
-            _post(client, channel, thread_ts,
-                  f":x: Couldn't create a new series. Error: {e}")
-        return
-
-    if len(active_series) == 1:
-        # Exactly one — use it without asking
-        logger.info("Auto-selected only active series: %s",
-                    active_series[0]["name"])
-        _write_to_docket(client, channel, thread_ts,
-                         extraction, active_series[0]["id"])
-        return
-
-    # Multiple series — ask the user
-    _ask_series_selection(client, channel, thread_ts, extraction, active_series)
-
-
-# ── Event handlers ────────────────────────────────────────────────
-
-@app.event("app_mention")
-def handle_mention(event, client, say):
-    channel = event["channel"]
-    thread_ts = event.get("thread_ts") or event.get("ts")
-    text = event.get("text", "")
-    text = re.sub(r"<@[A-Z0-9]+>", "", text).strip()
-
-    if len(text) > 200:
-        _process_transcript(
-            transcript=text,
-            channel=channel,
-            thread_ts=thread_ts,
-            client=client
-        )
-    else:
-        say(
-            text=(
-                "Hi! I'm Keeper. I extract commitments from meeting transcripts "
-                "and record them in Docket.\n\n"
-                "Paste your transcript and mention me, or share a .txt file.\n\n"
-                "Example: `@Keeper <paste transcript here>`"
-            ),
-            thread_ts=thread_ts
-        )
-
-
-@app.event("message")
-def handle_message(event, client, logger):
-    """
-    Handle two cases:
-    1. File shares — process as transcript
-    2. Threaded replies — check if it's a series selection response
-    """
-    # Ignore bot messages to avoid loops
-    if event.get("bot_id"):
-        return
-
-    channel = event["channel"]
-    thread_ts = event.get("thread_ts")
-    ts = event.get("ts")
-
-    # ── Case 1: Series selection reply ───────────────────────────
-    if thread_ts and (channel, thread_ts) in _pending:
-        text = event.get("text", "").strip()
-        pending = _pending[(channel, thread_ts)]
-        options = pending["series_options"]
-        extraction = pending["extraction"]
-
-        # Expect a number
-        if re.fullmatch(r"\d+", text):
-            choice = int(text)
-            if 1 <= choice <= len(options):
-                selected = options[choice - 1]
-                del _pending[(channel, thread_ts)]
-                _post(client, channel, thread_ts,
-                      f"Got it — writing to *{selected['name']}*…")
-                _write_to_docket(client, channel, thread_ts,
-                                 extraction, selected["id"])
-            elif choice == len(options) + 1:
-                # Create new series
-                del _pending[(channel, thread_ts)]
-                meeting_name = extraction.get("meeting_name", "New Meeting Series")
-                try:
-                    series = docket.create_series(name=meeting_name)
-                    _post(client, channel, thread_ts,
-                          f"Created new series *{meeting_name}*. Writing items…")
-                    _write_to_docket(client, channel, thread_ts,
-                                     extraction, series["id"])
-                except Exception as e:
-                    _post(client, channel, thread_ts,
-                          f":x: Couldn't create series. Error: {e}")
-            else:
-                _post(client, channel, thread_ts,
-                      f"Please reply with a number between 1 and {len(options) + 1}.")
-        else:
-            _post(client, channel, thread_ts,
-                  f"Please reply with just a number (1–{len(options) + 1}).")
-        return
-
-    # ── Case 2: File share ────────────────────────────────────────
-    files = event.get("files", [])
-    if not files:
-        return
-
-    effective_thread_ts = thread_ts or ts
-
-    for file in files:
-        if file.get("mimetype") not in ("text/plain", "text/markdown"):
-            _post(client, channel, effective_thread_ts,
-                  ":x: Please share a plain text (.txt) or markdown (.md) file.")
-            continue
-
-        try:
-            import httpx
-            response = httpx.get(
-                file["url_private_download"],
-                headers={"Authorization": f"Bearer {os.environ['SLACK_BOT_TOKEN']}"}
-            )
-            response.raise_for_status()
-            transcript = response.text
-        except Exception as e:
-            logger.error("File download failed: %s", e)
-            _post(client, channel, effective_thread_ts,
-                  f":x: Couldn't download the file. Error: {e}")
-            continue
-
-        _process_transcript(
+        proposal = stage_transcript(
             transcript=transcript,
-            channel=channel,
-            thread_ts=effective_thread_ts,
-            client=client
+            source_channel="slack",
+            channel_ref=f"{channel}:{thread_ts}",
+            store=store,
         )
+    except Exception as exc:
+        logger.error("Staging failed: %s", exc)
+        _post(client, channel, thread_ts, f":x: Couldn't extract/stage commitments. Error: {exc}")
+        return
+
+    summary = claude.summarize_staged_proposal(
+        proposal["extraction"],
+        proposal["id"],
+        review_url_for(proposal["id"]),
+    )
+    _post(client, channel, thread_ts, summary)
+
+
+def create_slack_app(store: StagingStore) -> Any:
+    """Create and configure the Slack Bolt app using the persistent StagingStore."""
+    from slack_bolt import App
+
+    bolt_app = App(
+        token=os.environ["SLACK_BOT_TOKEN"],
+        signing_secret=os.environ["SLACK_SIGNING_SECRET"],
+    )
+
+    @bolt_app.event("app_mention")
+    def handle_mention(event: dict[str, Any], client: Any, say: Any) -> None:
+        channel = event["channel"]
+        thread_ts = event.get("thread_ts") or event.get("ts")
+        text = re.sub(r"<@[A-Z0-9]+>", "", event.get("text", "")).strip()
+
+        if len(text) > 200:
+            _handle_slack_transcript(text, channel, thread_ts, client, store)
+        else:
+            say(
+                text=(
+                    "Hi! I'm Keeper. Paste a meeting transcript and mention me, or share a "
+                    ".txt / .md file. I'll extract commitments and stage a proposal for you "
+                    "to review and confirm in Keeper before anything is written to Docket."
+                ),
+                thread_ts=thread_ts,
+            )
+
+    @bolt_app.event("message")
+    def handle_message(event: dict[str, Any], client: Any) -> None:
+        if event.get("bot_id"):
+            return
+
+        files = event.get("files", [])
+        if not files:
+            return
+
+        channel = event["channel"]
+        effective_thread_ts = event.get("thread_ts") or event.get("ts")
+
+        for file in files:
+            if file.get("mimetype") not in ("text/plain", "text/markdown"):
+                _post(
+                    client,
+                    channel,
+                    effective_thread_ts,
+                    ":x: Please share a plain text (.txt) or markdown (.md) file.",
+                )
+                continue
+
+            try:
+                response = httpx.get(
+                    file["url_private_download"],
+                    headers={"Authorization": f"Bearer {os.environ['SLACK_BOT_TOKEN']}"},
+                    timeout=30.0,
+                )
+                response.raise_for_status()
+                transcript = response.text
+            except Exception as exc:
+                logger.error("File download failed: %s", exc)
+                _post(
+                    client,
+                    channel,
+                    effective_thread_ts,
+                    f":x: Couldn't download the file. Error: {exc}",
+                )
+                continue
+
+            _handle_slack_transcript(transcript, channel, effective_thread_ts, client, store)
+
+    return bolt_app

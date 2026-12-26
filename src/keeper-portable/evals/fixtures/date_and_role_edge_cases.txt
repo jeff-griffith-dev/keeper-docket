@@ -1,0 +1,8 @@
+Meeting: Platform Migration Planning
+Date: April 29, 2026
+
+Alice: It would be nice if we could clean up the old staging scripts someday.
+
+Devon: I will migrate the staging database tomorrow and run smoke tests before noon.
+
+Team: Someone should probably update the runbook next sprint.

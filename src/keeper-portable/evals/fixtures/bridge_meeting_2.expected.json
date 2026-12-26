@@ -1,0 +1,21 @@
+{
+  "fixture": "bridge_meeting_2",
+  "meeting_date": "2026-03-05",
+  "note": "Synthetic follow-up to Bridge Project Kickoff (Meeting 1) for carry-forward & absent-owner eval.",
+  "expected_items": [
+    {
+      "keywords": ["permit"],
+      "responsible_name": "Bob",
+      "owner_type": "person",
+      "due_date": "2026-03-20",
+      "absent_hint": false
+    },
+    {
+      "keywords": ["traffic", "impact"],
+      "responsible_name": "Priya",
+      "owner_type": "person",
+      "due_date": "2026-03-12",
+      "absent_hint": true
+    }
+  ]
+}

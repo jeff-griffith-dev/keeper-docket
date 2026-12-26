@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KeeperCommitmentExtractionV1",
+  "type": "object",
+  "required": ["meeting_name", "meeting_date", "topics"],
+  "additionalProperties": false,
+  "properties": {
+    "meeting_name": { "type": ["string", "null"] },
+    "meeting_date": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["title", "type", "action_items"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["Adhoc", "Recurring"] },
+          "action_items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "title",
+                "responsible_name",
+                "owner_type",
+                "due_date",
+                "priority",
+                "absent_hint",
+                "evidence_quote"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "title": { "type": "string", "minLength": 1 },
+                "responsible_name": { "type": "string", "minLength": 1 },
+                "owner_type": { "type": "string", "enum": ["person", "role_or_unknown"] },
+                "due_date": {
+                  "type": ["string", "null"],
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "due_date_note": { "type": ["string", "null"] },
+                "priority": { "type": "integer", "minimum": 1, "maximum": 5 },
+                "absent_hint": { "type": "boolean" },
+                "evidence_quote": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

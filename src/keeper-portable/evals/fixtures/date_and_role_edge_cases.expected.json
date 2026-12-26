@@ -1,0 +1,16 @@
+{
+  "fixture": "date_and_role_edge_cases",
+  "meeting_date": "2026-04-29",
+  "expected_items": [
+    {
+      "keywords": ["migrate", "database"],
+      "responsible_name": "Devon",
+      "owner_type": "person",
+      "due_date": "2026-04-30",
+      "absent_hint": false
+    }
+  ],
+  "forbidden_keywords": [
+    ["staging", "scripts"]
+  ]
+}
