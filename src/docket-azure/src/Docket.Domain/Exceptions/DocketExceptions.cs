@@ -46,6 +46,9 @@ public class InformedAttendeeException()
     : DocketException("INFORMED_ATTENDEE",
         "An Informed participant cannot be recorded as a meeting attendee.");
 
+public class InvalidSourceActionItemException(string reason)
+    : DocketException("INVALID_SOURCE_ACTION_ITEM", reason);
+
 public class UnresolvedDraftsException(IReadOnlyList<UnresolvedDraftInfo> drafts)
     : DocketException("UNRESOLVED_DRAFTS_EXIST",
         "One or more draft Minutes must be finalized or abandoned before this operation.")

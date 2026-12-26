@@ -49,6 +49,10 @@ public static class UserEndpoints
     {
         var group = app.MapGroup("/users").WithTags("users");
 
+        group.MapGet("/", ListUsers)
+            .WithName("ListUsers")
+            .WithSummary("List or look up users");
+
         group.MapPost("/", CreateUser)
             .WithName("CreateUser")
             .WithSummary("Create a user");
@@ -64,6 +68,36 @@ public static class UserEndpoints
         group.MapGet("/{userId:guid}/open-items", GetOpenItems)
             .WithName("GetUserOpenItems")
             .WithSummary("Get all open action items owned by a user across all series");
+    }
+
+    // GET /users
+    private static async Task<IResult> ListUsers(
+        string? email,
+        string? q,
+        DocketDbContext db,
+        CancellationToken ct)
+    {
+        var query = db.Users.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            query = query.Where(u => u.Email == normalizedEmail);
+        }
+
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var term = q.Trim().ToLowerInvariant();
+            query = query.Where(u =>
+                u.DisplayName.ToLower().Contains(term) ||
+                u.Email.ToLower().Contains(term));
+        }
+
+        var users = await query
+            .OrderBy(u => u.DisplayName)
+            .ToListAsync(ct);
+
+        return Results.Ok(users.Select(UserResponse.From));
     }
 
     // POST /users

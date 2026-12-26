@@ -171,7 +171,7 @@ public static class TopicEndpoints
         var topics = await db.Topics
             .Where(t => t.MinutesId == minutesId)
             .Include(t => t.InfoItems)
-            .Include(t => t.ActionItems).ThenInclude(a => a.Notes)
+            .Include(t => t.ActionItems).ThenInclude(a => a.Notes).ThenInclude(n => n.Author)
             .Include(t => t.ActionItems).ThenInclude(a => a.ActionItemLabels).ThenInclude(al => al.Label)
             .Include(t => t.TopicLabels).ThenInclude(tl => tl.Label)
             .OrderBy(t => t.SortOrder)
@@ -455,6 +455,16 @@ public static class ActionItemEndpoints
                                a.UserId == request.ResponsibleId, ct);
         }
 
+        if (request.SourceActionItemId.HasValue)
+        {
+            await ValidateSourceActionItemAsync(
+                request.SourceActionItemId.Value,
+                currentActionItemId: null,
+                minutes.SeriesId,
+                db,
+                ct);
+        }
+
         var item = new ActionItem
         {
             TopicId = topicId,
@@ -504,7 +514,16 @@ public static class ActionItemEndpoints
         if (request.DueDate is not null) item.DueDate = request.DueDate;
         if (request.Priority.HasValue) item.Priority = request.Priority.Value;
         if (request.IsRecurring.HasValue) item.IsRecurring = request.IsRecurring.Value;
-        if (request.SourceActionItemId.HasValue) item.SourceActionItemId = request.SourceActionItemId.Value;
+        if (request.SourceActionItemId.HasValue)
+        {
+            await ValidateSourceActionItemAsync(
+                request.SourceActionItemId.Value,
+                currentActionItemId: item.Id,
+                minutes.SeriesId,
+                db,
+                ct);
+            item.SourceActionItemId = request.SourceActionItemId.Value;
+        }
 
         if (request.Status is not null)
         {
@@ -515,7 +534,16 @@ public static class ActionItemEndpoints
             if (request.Status.Equals("done", StringComparison.OrdinalIgnoreCase))
                 item.MarkDone();
             else if (request.Status.Equals("deferred", StringComparison.OrdinalIgnoreCase))
+            {
                 item.Defer();
+                // ADR-006 (amended 2026-12-25): deferring an item on an Adhoc topic
+                // promotes the parent topic to Recurring so no non-terminal item can disappear.
+                if (item.Topic!.Type == TopicType.Adhoc)
+                {
+                    item.Topic.Type = TopicType.Recurring;
+                    item.Topic.IsOpen = true;
+                }
+            }
             else if (request.Status.Equals("open", StringComparison.OrdinalIgnoreCase))
                 item.Reopen();
             else
@@ -536,14 +564,26 @@ public static class ActionItemEndpoints
         var minutes = await EndpointHelpers.LoadMinutesWithSeriesAsync(item.Topic!.MinutesId, db, ct);
         SeriesEndpoints.EnsureParticipant(minutes.Series!, currentUser.UserId);
 
-        // Traverse backwards to find root
+        // Load all items in this series once for safe, cycle-guarded traversal
+        var seriesItems = await db.ActionItems
+            .Where(a => a.Topic!.Minutes!.SeriesId == minutes.SeriesId)
+            .Include(a => a.Notes).ThenInclude(n => n.Author)
+            .Include(a => a.ActionItemLabels).ThenInclude(al => al.Label)
+            .Include(a => a.Topic)
+            .ToListAsync(ct);
+
+        var byId = seriesItems.ToDictionary(a => a.Id);
+
+        // Traverse backwards to find root (with cycle guard)
         var chain = new List<ActionItem>();
-        var current = item;
-        while (current is not null)
+        var backVisited = new HashSet<Guid>();
+        ActionItem? current = byId.TryGetValue(item.Id, out var startItem) ? startItem : item;
+        while (current is not null && backVisited.Add(current.Id))
         {
             chain.Add(current);
-            current = current.SourceActionItemId.HasValue
-                ? await LoadActionItemAsync(current.SourceActionItemId.Value, db, ct)
+            current = current.SourceActionItemId.HasValue &&
+                      byId.TryGetValue(current.SourceActionItemId.Value, out var parent)
+                ? parent
                 : null;
         }
         chain.Reverse();
@@ -552,15 +592,7 @@ public static class ActionItemEndpoints
         var root = chain[0];
         var visited = new HashSet<Guid> { root.Id };
 
-        var allItems = await db.ActionItems
-            .Where(a => a.Topic!.MinutesId == item.Topic.MinutesId ||
-                        a.SourceActionItemId != null)
-            .Include(a => a.Notes).ThenInclude(n => n.Author)
-            .Include(a => a.ActionItemLabels).ThenInclude(al => al.Label)
-            .Include(a => a.Topic)
-            .ToListAsync(ct);
-
-        var bySource = allItems
+        var bySource = seriesItems
             .Where(a => a.SourceActionItemId.HasValue)
             .GroupBy(a => a.SourceActionItemId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -639,11 +671,14 @@ public static class ActionItemEndpoints
 
         var item = await db.ActionItems
             .Include(a => a.Topic).ThenInclude(t => t!.Minutes)
+                .ThenInclude(m => m!.Series).ThenInclude(s => s!.Participants)
             .FirstOrDefaultAsync(a => a.Id == actionItemId, ct)
             ?? throw new NotFoundException(nameof(ActionItem), actionItemId);
 
+        EndpointHelpers.EnsureModeratorOrInvited(item.Topic!.Minutes!, currentUser.UserId);
+
         // Determine phase based on parent Minutes status — server-set, never caller-set
-        var minutesStatus = item.Topic!.Minutes!.Status;
+        var minutesStatus = item.Topic.Minutes!.Status;
         var phase = minutesStatus == MinutesStatus.Draft
             ? NotePhase.Meeting
             : NotePhase.PostMeeting;
@@ -675,11 +710,13 @@ public static class ActionItemEndpoints
     {
         var item = await db.ActionItems
             .Include(a => a.Topic).ThenInclude(t => t!.Minutes)
+                .ThenInclude(m => m!.Series).ThenInclude(s => s!.Participants)
             .Include(a => a.ActionItemLabels)
             .FirstOrDefaultAsync(a => a.Id == actionItemId, ct)
             ?? throw new NotFoundException(nameof(ActionItem), actionItemId);
 
-        item.Topic!.Minutes!.EnsureEditable();
+        EndpointHelpers.EnsureModeratorOrInvited(item.Topic!.Minutes!, currentUser.UserId);
+        item.Topic.Minutes!.EnsureEditable();
 
         if (item.ActionItemLabels.Any(al => al.LabelId == request.LabelId))
             throw new LabelAlreadyAppliedException(request.LabelId, actionItemId);
@@ -707,11 +744,13 @@ public static class ActionItemEndpoints
     {
         var item = await db.ActionItems
             .Include(a => a.Topic).ThenInclude(t => t!.Minutes)
+                .ThenInclude(m => m!.Series).ThenInclude(s => s!.Participants)
             .Include(a => a.ActionItemLabels)
             .FirstOrDefaultAsync(a => a.Id == actionItemId, ct)
             ?? throw new NotFoundException(nameof(ActionItem), actionItemId);
 
-        item.Topic!.Minutes!.EnsureEditable();
+        EndpointHelpers.EnsureModeratorOrInvited(item.Topic!.Minutes!, currentUser.UserId);
+        item.Topic.Minutes!.EnsureEditable();
 
         var junction = item.ActionItemLabels.FirstOrDefault(al => al.LabelId == labelId)
             ?? throw new NotFoundException("ActionItemLabel", labelId);
@@ -719,6 +758,44 @@ public static class ActionItemEndpoints
         db.ActionItemLabels.Remove(junction);
         await db.SaveChangesAsync(ct);
         return Results.NoContent();
+    }
+
+    private static async Task ValidateSourceActionItemAsync(
+        Guid sourceActionItemId,
+        Guid? currentActionItemId,
+        Guid seriesId,
+        DocketDbContext db,
+        CancellationToken ct)
+    {
+        if (currentActionItemId.HasValue && sourceActionItemId == currentActionItemId.Value)
+            throw new InvalidSourceActionItemException("An action item cannot reference itself as its source.");
+
+        var source = await db.ActionItems
+            .Include(a => a.Topic).ThenInclude(t => t!.Minutes)
+            .FirstOrDefaultAsync(a => a.Id == sourceActionItemId, ct)
+            ?? throw new NotFoundException(nameof(ActionItem), sourceActionItemId);
+
+        if (source.Topic!.Minutes!.SeriesId != seriesId)
+            throw new InvalidSourceActionItemException(
+                "Source action item must belong to the same meeting series.");
+
+        if (currentActionItemId.HasValue)
+        {
+            var links = await db.ActionItems
+                .Where(a => a.Topic!.Minutes!.SeriesId == seriesId && a.SourceActionItemId != null)
+                .Select(a => new { a.Id, ParentId = a.SourceActionItemId!.Value })
+                .ToDictionaryAsync(x => x.Id, x => x.ParentId, ct);
+
+            var visited = new HashSet<Guid> { currentActionItemId.Value };
+            Guid? cursor = sourceActionItemId;
+            while (cursor.HasValue)
+            {
+                if (!visited.Add(cursor.Value))
+                    throw new InvalidSourceActionItemException(
+                        "Setting this source action item would create a cycle.");
+                cursor = links.TryGetValue(cursor.Value, out var parentId) ? parentId : null;
+            }
+        }
     }
 
     private static async Task<ActionItem> LoadActionItemAsync(
@@ -838,7 +915,7 @@ internal static class EndpointHelpers
         Guid topicId, DocketDbContext db, CancellationToken ct) =>
         await db.Topics
             .Include(t => t.InfoItems)
-            .Include(t => t.ActionItems).ThenInclude(a => a.Notes)
+            .Include(t => t.ActionItems).ThenInclude(a => a.Notes).ThenInclude(n => n.Author)
             .Include(t => t.ActionItems).ThenInclude(a => a.ActionItemLabels).ThenInclude(al => al.Label)
             .Include(t => t.TopicLabels).ThenInclude(tl => tl.Label)
             .FirstOrDefaultAsync(t => t.Id == topicId, ct)

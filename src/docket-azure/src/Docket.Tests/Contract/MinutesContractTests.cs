@@ -43,12 +43,31 @@ public class MinutesContractTests(ContractTestFactory factory)
         return Guid.Parse(body.GetProperty("id").GetString()!);
     }
 
-    private async Task<Guid> CreateSecondUserAsync()
+    private async Task<Guid> CreateParticipantUserAsync(Guid seriesId, string role = "Invited")
     {
         var (response, body) = await PostAsync<JsonElement>("/users/", new
         {
             email = $"attendee-{Guid.NewGuid():N}@test.local",
             displayName = "Attendee User"
+        });
+        ShouldBe(response, HttpStatusCode.Created);
+        var userId = Guid.Parse(body.GetProperty("id").GetString()!);
+
+        var addResp = await PostAsync($"/series/{seriesId}/participants", new
+        {
+            userId,
+            role
+        });
+        ShouldBe(addResp, HttpStatusCode.Created);
+        return userId;
+    }
+
+    private async Task<Guid> CreateSecondUserAsync()
+    {
+        var (response, body) = await PostAsync<JsonElement>("/users/", new
+        {
+            email = $"nonparticipant-{Guid.NewGuid():N}@test.local",
+            displayName = "Non-Participant User"
         });
         ShouldBe(response, HttpStatusCode.Created);
         return Guid.Parse(body.GetProperty("id").GetString()!);
@@ -267,7 +286,7 @@ public class MinutesContractTests(ContractTestFactory factory)
     {
         var seriesId = await CreateSeriesAsync();
         var minutesId = await CreateMinutesAsync(seriesId);
-        var userId = await CreateSecondUserAsync();
+        var userId = await CreateParticipantUserAsync(seriesId);
         var (response, _) = await PostAsync<JsonElement>(
             $"/minutes/{minutesId}/attendees",
             new { userId });
@@ -275,11 +294,35 @@ public class MinutesContractTests(ContractTestFactory factory)
     }
 
     [Fact]
-    public async Task AddAttendee_DuplicateUser_Returns409()
+    public async Task AddAttendee_NonParticipant_Returns404()
     {
         var seriesId = await CreateSeriesAsync();
         var minutesId = await CreateMinutesAsync(seriesId);
         var userId = await CreateSecondUserAsync();
+        var response = await PostAsync(
+            $"/minutes/{minutesId}/attendees",
+            new { userId });
+        ShouldBe(response, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task AddAttendee_InformedParticipant_Returns422()
+    {
+        var seriesId = await CreateSeriesAsync();
+        var minutesId = await CreateMinutesAsync(seriesId);
+        var userId = await CreateParticipantUserAsync(seriesId, "Informed");
+        var response = await PostAsync(
+            $"/minutes/{minutesId}/attendees",
+            new { userId });
+        ShouldBe(response, HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task AddAttendee_DuplicateUser_Returns409()
+    {
+        var seriesId = await CreateSeriesAsync();
+        var minutesId = await CreateMinutesAsync(seriesId);
+        var userId = await CreateParticipantUserAsync(seriesId);
         await PostAsync($"/minutes/{minutesId}/attendees", new { userId });
         var response = await PostAsync($"/minutes/{minutesId}/attendees", new { userId });
         ShouldBe(response, HttpStatusCode.Conflict);
@@ -292,7 +335,7 @@ public class MinutesContractTests(ContractTestFactory factory)
     {
         var seriesId = await CreateSeriesAsync();
         var minutesId = await CreateMinutesAsync(seriesId);
-        var userId = await CreateSecondUserAsync();
+        var userId = await CreateParticipantUserAsync(seriesId);
         await PostAsync($"/minutes/{minutesId}/attendees", new { userId });
         var response = await DeleteAsync(
             $"/minutes/{minutesId}/attendees/{userId}");

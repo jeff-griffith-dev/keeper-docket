@@ -309,14 +309,15 @@ public static class MinutesEndpoints
 
         SeriesEndpoints.EnsureModerator(minutes.Series!, currentUser.UserId);
 
-        // Gate: open items on non-recurring topics must be resolved before finalization.
-        // Recurring open items are intentionally allowed — they will be carried forward
-        // automatically when the next Minutes are created.
-        // See ADR-006.
+        // Gate: non-terminal items (Open or Deferred) on non-recurring topics must be resolved
+        // before finalization so no item can ever disappear.
+        // Deferring an item on an Adhoc topic promotes that topic to Recurring automatically.
+        // See ADR-006 (amended 2026-12-25).
         var blockingItems = await db.ActionItems
             .Where(a => a.Topic!.MinutesId == minutesId &&
                         a.Topic.Type != TopicType.Recurring &&
-                        a.Status == ActionItemStatus.Open)
+                        (a.Status == ActionItemStatus.Open ||
+                         a.Status == ActionItemStatus.Deferred))
             .Select(a => a.Id)
             .ToListAsync(ct);
 
@@ -374,12 +375,11 @@ public static class MinutesEndpoints
     private static async Task<IResult> ListAttendees(
         Guid minutesId,
         DocketDbContext db,
+        ICurrentUserService currentUser,
         CancellationToken ct)
     {
-        // Verify that the Minutes exists — if not, return 404 instead of empty list
-        var exists = await db.Minutes.AnyAsync(m => m.Id == minutesId, ct);
-        if (!exists)
-            throw new NotFoundException(nameof(Minutes), minutesId);
+        var minutes = await EndpointHelpers.LoadMinutesWithSeriesAsync(minutesId, db, ct);
+        SeriesEndpoints.EnsureParticipant(minutes.Series!, currentUser.UserId);
 
         var attendees = await db.MinutesAttendees
             .Include(a => a.User)
@@ -405,16 +405,15 @@ public static class MinutesEndpoints
             .FirstOrDefaultAsync(m => m.Id == minutesId, ct)
             ?? throw new NotFoundException(nameof(Minutes), minutesId);
 
+        EndpointHelpers.EnsureModeratorOrInvited(minutes, currentUser.UserId);
         minutes.EnsureEditable();
 
         var participant = minutes.Series!.Participants
-            .FirstOrDefault(p => p.UserId == request.UserId);
+            .FirstOrDefault(p => p.UserId == request.UserId)
+            ?? throw new NotFoundException(nameof(SeriesParticipant), request.UserId);
 
-        if (participant != null)
-            throw new DuplicateAttendeeException(request.UserId, minutesId);
-
-        //if (participant.Role == ParticipantRole.Informed)
-        //    throw new InformedAttendeeException();
+        if (participant.Role == ParticipantRole.Informed)
+            throw new InformedAttendeeException();
 
         if (minutes.Attendees.Any(a => a.UserId == request.UserId))
             throw new DuplicateAttendeeException(request.UserId, minutesId);
@@ -440,12 +439,11 @@ public static class MinutesEndpoints
         Guid minutesId,
         Guid userId,
         DocketDbContext db,
+        ICurrentUserService currentUser,
         CancellationToken ct)
     {
-        var minutes = await db.Minutes
-            .FirstOrDefaultAsync(m => m.Id == minutesId, ct)
-            ?? throw new NotFoundException(nameof(Minutes), minutesId);
-
+        var minutes = await EndpointHelpers.LoadMinutesWithSeriesAsync(minutesId, db, ct);
+        EndpointHelpers.EnsureModeratorOrInvited(minutes, currentUser.UserId);
         minutes.EnsureEditable();
 
         var attendee = await db.MinutesAttendees
@@ -472,7 +470,7 @@ public static class MinutesEndpoints
             .Include(m => m.Attendees).ThenInclude(a => a.User)
             .Include(m => m.Topics).ThenInclude(t => t.InfoItems)
             .Include(m => m.Topics).ThenInclude(t => t.ActionItems)
-                .ThenInclude(a => a.Notes)
+                .ThenInclude(a => a.Notes).ThenInclude(n => n.Author)
             .Include(m => m.Topics).ThenInclude(t => t.ActionItems)
                 .ThenInclude(a => a.ActionItemLabels).ThenInclude(al => al.Label)
             .Include(m => m.Topics).ThenInclude(t => t.TopicLabels).ThenInclude(tl => tl.Label)

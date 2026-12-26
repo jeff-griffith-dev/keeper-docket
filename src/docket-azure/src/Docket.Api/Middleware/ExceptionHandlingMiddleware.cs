@@ -79,12 +79,12 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             },
             UnresolvedDraftsException draftsEx => new
             {
-                Status = statusCode,
-                Title = draftsEx.ErrorCode,
-                Detail = draftsEx.Message,
-                Extension = draftsEx.UnresolvedDrafts
-                .Select(d => new { id = d.Id, scheduledFor = d.ScheduledFor })
-                .ToArray()
+                status = statusCode,
+                title = draftsEx.ErrorCode,
+                detail = draftsEx.Message,
+                unresolvedMinutes = draftsEx.UnresolvedDrafts
+                    .Select(d => new { id = d.Id, scheduledFor = d.ScheduledFor })
+                    .ToArray()
             },
             _ => new
             {

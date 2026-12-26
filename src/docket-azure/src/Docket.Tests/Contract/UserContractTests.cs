@@ -15,6 +15,58 @@ namespace Docket.Tests.Contract;
 public class UserContractTests(ContractTestFactory factory)
     : ContractTestBase(factory)
 {
+    // GET /users/ — list all users (ADR-007)
+    [Fact]
+    public async Task ListUsers_Returns200WithUsers()
+    {
+        var unique = Guid.NewGuid().ToString("N");
+        await PostAsync("/users/", new
+        {
+            email = $"alice-{unique}@test.local",
+            displayName = $"Alice Lookup {unique}"
+        });
+
+        var (response, body) = await GetAsync<JsonElement[]>("/users/");
+        ShouldBeSuccess(response);
+        body.Should().NotBeNull();
+        body!.Should().Contain(u => u.GetProperty("email").GetString() == $"alice-{unique}@test.local");
+    }
+
+    // GET /users/?email= — case-insensitive exact email lookup
+    [Fact]
+    public async Task ListUsers_FilterByEmail_ReturnsMatchingUser()
+    {
+        var unique = Guid.NewGuid().ToString("N");
+        var email = $"exact-{unique}@test.local";
+        await PostAsync("/users/", new
+        {
+            email,
+            displayName = $"Exact User {unique}"
+        });
+
+        var (response, body) = await GetAsync<JsonElement[]>($"/users/?email={Uri.EscapeDataString(email.ToUpperInvariant())}");
+        ShouldBeSuccess(response);
+        body!.Should().HaveCount(1);
+        body![0].GetProperty("email").GetString().Should().Be(email);
+    }
+
+    // GET /users/?q= — substring search on displayName/email
+    [Fact]
+    public async Task ListUsers_FilterByQuery_ReturnsMatchingUsers()
+    {
+        var unique = Guid.NewGuid().ToString("N");
+        await PostAsync("/users/", new
+        {
+            email = $"search-{unique}@test.local",
+            displayName = $"Priya {unique}"
+        });
+
+        var (response, body) = await GetAsync<JsonElement[]>($"/users/?q=priya%20{unique}");
+        ShouldBeSuccess(response);
+        body!.Should().HaveCount(1);
+        body![0].GetProperty("displayName").GetString().Should().Be($"Priya {unique}");
+    }
+
     // POST /users/ — create a new user
     [Fact]
     public async Task CreateUser_ValidBody_Returns201()

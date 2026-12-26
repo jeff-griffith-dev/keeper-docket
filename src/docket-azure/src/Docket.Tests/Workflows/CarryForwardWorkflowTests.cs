@@ -542,4 +542,98 @@ public class CarryForwardWorkflowTests : WorkflowTestBase
         response.IsSuccessStatusCode.Should().BeTrue(
             "open items on recurring topics must not block finalization — they carry forward");
     }
+
+    [Fact]
+    public async Task CarryForward_DeferringItemOnAdhocTopic_PromotesToRecurringAndCarriesForward()
+    {
+        var seriesId = await CreateSeriesAsync("CF-AdhocDeferPromote");
+        var m1Id = await CreateMinutesAsync(seriesId);
+        var t1Id = await CreateDiscussionTopicAsync(m1Id, "Adhoc requirement");
+        var a1Id = await CreateActionItemAsync(t1Id, "Resolve backlog question");
+
+        var deferResponse = await Patch($"/action-items/{a1Id}", new { status = "deferred" });
+        deferResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var promotedTopic = await GetAndDeserialize<JsonElement>($"/topics/{t1Id}");
+        promotedTopic.GetProperty("type").GetString().Should().Be("Recurring");
+        promotedTopic.GetProperty("isOpen").GetBoolean().Should().BeTrue();
+
+        await FinalizeAsync(m1Id);
+
+        var m2Id = await CreateMinutesAsync(seriesId);
+        var m2Topics = await GetTopicsAsync(m2Id);
+        m2Topics.Should().HaveCount(1);
+
+        var carriedTopicId = Guid.Parse(m2Topics[0].GetProperty("id").GetString()!);
+        var carriedItems = await GetActionItemsForTopicAsync(carriedTopicId);
+        carriedItems.Should().HaveCount(1);
+        carriedItems[0].GetProperty("sourceActionItemId").GetString().Should().Be(a1Id.ToString());
+    }
+
+    [Fact]
+    public async Task CreateMinutes_WhileDraftExists_ReturnsCamelCaseUnresolvedMinutes()
+    {
+        var seriesId = await CreateSeriesAsync("CF-DraftGateCasing");
+        await CreateMinutesAsync(seriesId);
+
+        var response = await Post("/minutes", new
+        {
+            seriesId,
+            scheduledFor = DateTimeOffset.UtcNow.AddDays(2).ToString("o")
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.TryGetProperty("title", out _).Should().BeTrue();
+        body.TryGetProperty("status", out _).Should().BeTrue();
+        body.TryGetProperty("detail", out _).Should().BeTrue();
+        body.TryGetProperty("unresolvedMinutes", out var drafts).Should().BeTrue();
+        drafts.GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ActionItem_SourceActionItemId_CrossSeriesAndSelfReference_Rejected()
+    {
+        var series1 = await CreateSeriesAsync("CF-Source-S1");
+        var m1 = await CreateMinutesAsync(series1);
+        var t1 = await CreateRecurringTopicAsync(m1, "Topic 1");
+        var a1 = await CreateActionItemAsync(t1, "Item 1");
+
+        var series2 = await CreateSeriesAsync("CF-Source-S2");
+        var m2 = await CreateMinutesAsync(series2);
+        var t2 = await CreateRecurringTopicAsync(m2, "Topic 2");
+
+        var crossResp = await Post($"/topics/{t2}/action-items", new
+        {
+            title = "Cross-series item",
+            responsibleId = StubCurrentUserService.StubUserId,
+            sourceActionItemId = a1
+        });
+        crossResp.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        var selfResp = await Patch($"/action-items/{a1}", new
+        {
+            sourceActionItemId = a1
+        });
+        selfResp.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task ActionItem_Notes_HydrateAuthorOnTopicAndMinutesQueries()
+    {
+        var seriesId = await CreateSeriesAsync("CF-NoteAuthor");
+        var m1Id = await CreateMinutesAsync(seriesId);
+        var t1Id = await CreateRecurringTopicAsync(m1Id, "Topic with note");
+        var a1Id = await CreateActionItemAsync(t1Id, "Item with note");
+
+        var noteResp = await Post($"/action-items/{a1Id}/notes", new { text = "Initial meeting note" });
+        noteResp.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var topic = await GetAndDeserialize<JsonElement>($"/topics/{t1Id}");
+        var topicAuthor = topic.GetProperty("actionItems")[0].GetProperty("notes")[0].GetProperty("author");
+        topicAuthor.ValueKind.Should().Be(JsonValueKind.Object);
+
+        var minutes = await GetAndDeserialize<JsonElement>($"/minutes/{m1Id}");
+        var minAuthor = minutes.GetProperty("topics")[0].GetProperty("actionItems")[0].GetProperty("notes")[0].GetProperty("author");
+        minAuthor.ValueKind.Should().Be(JsonValueKind.Object);
+    }
 }
