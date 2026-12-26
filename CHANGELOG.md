@@ -140,6 +140,9 @@ The original plan was to implement Keeper on the Microsoft platform first. Howev
 - **Live full-stack E2E test (`keeper-web :3001` → `Keeper :3000` → `Docket :57526`):** **ALL 44 checks passed** — `GET /users?q=`, no write before confirm, `role_or_unknown` blocking commit (`422`), `AddAttendee` working for real participant (`201`) & duplicate rejection (`409`), `meeting`-phase provenance notes with hydrated `author`, `409 UNRESOLVED_ITEMS` finalize gate, `Adhoc → Recurring` defer promotion, Meeting 2 auto-carry-forward, reconciliation `update_existing` (no duplicate), `assignedInAbsentia = true`, and 2-node `GET /action-items/{id}/history` lineage chain.
 - **Unit tests re-verified:** Keeper `12/12` passed (`0.232s`); Docket `176/176` passed.
 - **Delivery tooling:** Added [start-dev.ps1](start-dev.ps1) (one-command launcher for all 3 services) and [RUNNING.md](RUNNING.md) (setup, ports, `.env` keys, tests, workflow, troubleshooting).
+- **Live Slack verification & review UX polish:**
+  - Verified live Slack intake via ngrok forwarding to port `3000`.
+  - Updated `src/keeper-web/src/review.html` so pasting/typing clears stale error banners, extraction shows an in-progress banner and spinner immediately, and unresolved-owner errors list clickable jump links that scroll to, highlight, and focus each offending item's owner dropdown.
 
 ### What comes next
 - Use the app via `.\start-dev.ps1` and [RUNNING.md](RUNNING.md) (note: `http://127.0.0.1:3001` avoids Windows IPv6 `localhost` fallback latency).

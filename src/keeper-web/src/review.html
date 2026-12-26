@@ -88,6 +88,25 @@
     .banner { padding: 10px 14px; border-radius: var(--radius); font-size: 13px; border: 1px solid var(--border); background: var(--bg-raised); }
     .banner-err { background: var(--overdue-bg); border-color: var(--overdue); color: #f6b3b3; }
     .banner-ok { background: var(--on-track-bg); border-color: var(--on-track); color: #b7ebd4; }
+    .banner-info { background: #132133; border-color: var(--accent); color: #c7e0ff; display: flex; align-items: center; gap: 10px; }
+    .spinner {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid rgba(74, 158, 255, 0.25); border-top-color: var(--accent);
+      animation: spin 0.75s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes flashRing {
+      0%   { box-shadow: 0 0 0 3px rgba(224, 144, 82, 0.85); }
+      100% { box-shadow: 0 0 0 0 rgba(224, 144, 82, 0); }
+    }
+    .item-card.flash-focus { animation: flashRing 1.2s ease-out; }
+    .unresolved-list { margin-top: 6px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+    .unresolved-link { color: #ffd4a8; text-decoration: underline; cursor: pointer; background: none; border: none; padding: 0; font: inherit; text-align: left; }
+    .unresolved-link:hover { color: #fff; }
+    .owner-select-warn { border-color: var(--due-soon) !important; background: var(--due-soon-bg) !important; }
+    .owner-help { font-size: 11px; color: var(--due-soon); font-family: var(--font-mono); }
+    .extract-status { font-size: 12px; color: var(--accent); font-family: var(--font-mono); display: none; align-items: center; gap: 8px; }
+    .extract-status.visible { display: flex; }
 
     .meta-bar { display: grid; grid-template-columns: 1fr 170px auto; gap: 12px; align-items: end; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 
@@ -157,6 +176,10 @@
             <textarea id="sub-text" placeholder="Meeting: Bridge Project Kickoff&#10;Date: February 26, 2026&#10;&#10;Sarah: I'll lead the structural assessment by March 15th."></textarea>
           </div>
           <button class="btn btn-primary" id="btn-extract" onclick="submitTranscript()">Extract &amp; Stage Proposal</button>
+          <div class="extract-status" id="extract-status">
+            <span class="spinner"></span>
+            <span>Extracting commitments with Claude…</span>
+          </div>
         </section>
 
         <section class="panel">
@@ -192,6 +215,11 @@
     const file = e.target.files[0];
     if (!file) return;
     document.getElementById('sub-text').value = await file.text();
+    clearBanner();
+  });
+
+  document.getElementById('sub-text').addEventListener('input', () => {
+    if (document.getElementById('sub-text').value.trim()) clearBanner();
   });
 
   async function boot() {
@@ -204,11 +232,23 @@
     }
   }
 
+  function clearBanner() {
+    const el = document.getElementById('status-banner');
+    el.style.display = 'none';
+    el.innerHTML = '';
+  }
+
   function showBanner(msg, kind = 'ok') {
     const el = document.getElementById('status-banner');
-    el.className = `banner ${kind === 'err' ? 'banner-err' : 'banner-ok'}`;
-    el.innerHTML = msg;
-    el.style.display = 'block';
+    if (kind === 'info') {
+      el.className = 'banner banner-info';
+      el.innerHTML = `<span class="spinner"></span><span>${msg}</span>`;
+      el.style.display = 'flex';
+    } else {
+      el.className = `banner ${kind === 'err' ? 'banner-err' : 'banner-ok'}`;
+      el.innerHTML = msg;
+      el.style.display = 'block';
+    }
   }
 
   async function loadCurrentUser() {
@@ -278,8 +318,11 @@
     const transcript = document.getElementById('sub-text').value.trim();
     if (!transcript) { showBanner('Paste or upload a transcript first.', 'err'); return; }
     const btn = document.getElementById('btn-extract');
+    const inlineStatus = document.getElementById('extract-status');
     btn.disabled = true;
     btn.textContent = 'Extracting…';
+    inlineStatus.classList.add('visible');
+    showBanner('Extracting commitments and staging proposal… this usually takes a few seconds.', 'info');
     try {
       const r = await fetch(`${KEEPER}/proposals`, {
         method: 'POST',
@@ -302,6 +345,7 @@
     } finally {
       btn.disabled = false;
       btn.textContent = 'Extract & Stage Proposal';
+      inlineStatus.classList.remove('visible');
     }
   }
 
@@ -325,7 +369,21 @@
     }
     const p = activeProposal;
     const items = p.review?.items || [];
-    const unresolvedCount = items.filter(it => it.accepted && it.matchAction === 'create_new' && !it.responsibleId).length;
+    const unresolved = items
+      .map((it, idx) => ({ it, idx }))
+      .filter(({ it }) => it.accepted && it.matchAction === 'create_new' && !it.responsibleId);
+    const unresolvedBanner = unresolved.length > 0 ? `
+      <div class="banner banner-err">
+        <strong>${unresolved.length} accepted item(s) still need a real Docket user assigned before committing:</strong>
+        <ul class="unresolved-list">
+          ${unresolved.map(({ it, idx }) => `
+            <li>
+              <button class="unresolved-link" onclick="jumpToItem(${idx})">
+                "${esc(it.title)}" (transcript: ${esc(it.responsibleName)}) — jump &amp; assign →
+              </button>
+            </li>`).join('')}
+        </ul>
+      </div>` : '';
     const seriesOpts = '<option value="">— select series —</option>' +
       seriesList.map(s => `<option value="${s.id}" ${p.seriesId === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
 
@@ -350,7 +408,7 @@
         </div>
       </div>
 
-      ${unresolvedCount > 0 ? `<div class="banner banner-err">${unresolvedCount} accepted item(s) still need a real Docket user assigned before committing.</div>` : ''}
+      ${unresolvedBanner}
 
       <div style="display:flex;flex-direction:column;gap:12px">
         ${items.map((it, idx) => renderItemCard(it, idx)).join('') || '<div class="empty">No extracted items.</div>'}
@@ -359,10 +417,24 @@
       <div class="row-actions" style="padding-top:10px;border-top:1px solid var(--border)">
         <button class="btn btn-ghost" onclick="quickCreateUser()">+ Create Docket User</button>
         <span class="spacer"></span>
-        <button class="btn btn-primary" onclick="commitProposal()" ${(!p.seriesId || !p.meetingDate || unresolvedCount > 0) ? 'disabled' : ''}>
+        <button class="btn btn-primary" onclick="commitProposal()" ${(!p.seriesId || !p.meetingDate || unresolved.length > 0) ? 'disabled' : ''}>
           Confirm &amp; Write to Docket
         </button>
       </div>`;
+  }
+
+  function jumpToItem(idx) {
+    const card = document.getElementById(`item-card-${idx}`);
+    const ownerSel = document.getElementById(`owner-select-${idx}`);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('flash-focus');
+      void card.offsetWidth;
+      card.classList.add('flash-focus');
+    }
+    if (ownerSel) {
+      setTimeout(() => ownerSel.focus({ preventScroll: true }), 250);
+    }
   }
 
   function renderItemCard(it, idx) {
@@ -383,7 +455,7 @@
         </select>
       </div>` : '';
 
-    return `<div class="item-card ${it.accepted ? '' : 'rejected'} ${needsOwner ? 'needs-owner' : ''}">
+    return `<div id="item-card-${idx}" class="item-card ${it.accepted ? '' : 'rejected'} ${needsOwner ? 'needs-owner' : ''}">
       <div class="row-actions">
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px">
           <input type="checkbox" ${it.accepted ? 'checked' : ''} onchange="updateItem(${idx}, 'accepted', this.checked)">
@@ -418,7 +490,8 @@
       <div class="item-grid-2">
         <div class="field">
           <label>Owner (Docket user)</label>
-          <select onchange="updateItem(${idx}, 'responsibleId', this.value || null)">${userOpts}</select>
+          <select id="owner-select-${idx}" class="${needsOwner ? 'owner-select-warn' : ''}" onchange="updateItem(${idx}, 'responsibleId', this.value || null)">${userOpts}</select>
+          ${needsOwner ? '<span class="owner-help">Required — pick a Docket user or uncheck Accept</span>' : ''}
         </div>
         <div class="field">
           <label>Due Date</label>
