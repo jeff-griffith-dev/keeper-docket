@@ -344,6 +344,9 @@
       <span class="nav-icon">◫</span>Series
       <span class="nav-badge neutral" id="nav-series-badge">—</span>
     </a>
+    <a class="nav-item" href="/app/review">
+      <span class="nav-icon">✓</span>Review Proposals
+    </a>
     <div class="nav-section">Quick Access</div>
     <a class="nav-item" href="/app/attention">
       <span class="nav-icon">◈</span>All My Items
@@ -684,9 +687,22 @@
   }
 
   // ── Navigation ─────────────────────────────────────────────────
-  function openSeries(e, seriesId) {
+  async function openSeries(e, seriesId) {
     if (e) { e.stopPropagation(); }
-    alert(`→ /app/minutes?series=${seriesId}\n(minutes detail page not yet wired)`);
+    try {
+      const r = await fetch(`${API}/series/${seriesId}/minutes`);
+      if (!r.ok) throw new Error(await r.text());
+      const mList = await r.json();
+      if (mList.length > 0) {
+        window.location.href = `/app/minutes?id=${mList[mList.length - 1].id}`;
+      } else {
+        const card = document.getElementById(`card-${seriesId}`);
+        if (card) card.classList.add('expanded');
+        else alert('No meetings in this series yet. Click "+ New Meeting" to create one.');
+      }
+    } catch (err) {
+      alert('Could not open series: ' + err.message);
+    }
   }
 
   function openMinutes(e, minutesId) {
@@ -694,13 +710,52 @@
     window.location.href = `/app/minutes?id=${minutesId}`;
   }
 
-  function newSeries() {
-    alert('New series dialog — not yet built');
+  async function newSeries() {
+    const name = prompt('New meeting series name:');
+    if (!name || !name.trim()) return;
+    const project = prompt('Project tag (optional):');
+    try {
+      const r = await fetch(`${API}/series`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), project: project && project.trim() ? project.trim() : null })
+      });
+      if (!r.ok) throw new Error(await r.text());
+      loadSeries();
+    } catch (err) {
+      alert('Could not create series: ' + err.message);
+    }
   }
 
-  function newMeeting(e, seriesId) {
-    e.stopPropagation();
-    alert(`New meeting for series ${seriesId} — not yet built`);
+  async function newMeeting(e, seriesId) {
+    if (e) e.stopPropagation();
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const dateStr = prompt('Meeting date (YYYY-MM-DD):', todayIso);
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return;
+    try {
+      const r = await fetch(`${API}/minutes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          seriesId,
+          scheduledFor: `${dateStr.trim()}T12:00:00Z`
+        })
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        if (r.status === 409 && err.title === 'UNRESOLVED_DRAFTS_EXIST') {
+          alert('Cannot create a new meeting while a Draft Minutes exists in this series. Finalize or abandon the Draft first.');
+        } else {
+          alert(`Could not create meeting: ${err.detail || err.title || r.statusText}`);
+        }
+        return;
+      }
+      const created = await r.json();
+      delete minutesCache[seriesId];
+      window.location.href = `/app/minutes?id=${created.id}`;
+    } catch (err) {
+      alert('Could not create meeting: ' + err.message);
+    }
   }
 
   async function finalizeMinutes(e, minutesId) {

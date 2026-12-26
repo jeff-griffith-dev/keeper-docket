@@ -268,6 +268,9 @@
       <span class="nav-icon">◫</span>Series
       <span class="nav-badge neutral" id="nav-series-badge">—</span>
     </a>
+    <a class="nav-item" href="/app/review">
+      <span class="nav-icon">✓</span>Review Proposals
+    </a>
     <div class="nav-section">Quick Access</div>
     <a class="nav-item" href="/app/attention">
       <span class="nav-icon">◈</span>All My Items
@@ -630,17 +633,27 @@
       case 'defer':   defer({ preventDefault:()=>{}, stopPropagation:()=>{} }, ctxItemId); break;
       case 'open':    openItem(ctxItemId, ctxMinutesId); break;
       case 'meeting': window.location.href = `/app/minutes?id=${ctxMinutesId}`; break;
-      case 'note':    alert('Add note — coming soon'); break;
+      case 'note':    addItemNote(ctxItemId); break;
       case 'abandon':
-        const note = prompt('Reason for abandoning (required):');
-        if (note && note.trim()) abandonItem(ctxItemId, note);
+        alert('Per Docket domain rules, Abandoned is system-set only (when abandoning the parent Meeting or archiving the Series).');
         break;
     }
   }
 
-  async function abandonItem(itemId, note) {
-    // Abandon is system-set via minutes abandon — for now alert
-    alert('Abandon from attention page — needs design decision on single-item abandon.\nNote: ' + note);
+  async function addItemNote(itemId) {
+    const text = prompt('Note text:');
+    if (!text || !text.trim()) return;
+    try {
+      const r = await fetch(`${API}/action-items/${itemId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.trim() })
+      });
+      if (!r.ok) throw new Error(await r.text());
+      loadItems();
+    } catch (err) {
+      alert('Could not add note: ' + err.message);
+    }
   }
 
   document.addEventListener('click', () => menu.classList.remove('visible'));

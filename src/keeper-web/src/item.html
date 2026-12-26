@@ -206,6 +206,7 @@
     <div class="nav-section">Workspace</div>
     <a class="nav-item" href="/app/attention"><span class="nav-icon">⊙</span>My Attention</a>
     <a class="nav-item active" href="/app/series"><span class="nav-icon">◫</span>Series</a>
+    <a class="nav-item" href="/app/review"><span class="nav-icon">✓</span>Review Proposals</a>
     <div class="nav-section">Quick Access</div>
     <a class="nav-item" href="/app/attention"><span class="nav-icon">◈</span>All My Items</a>
     <div class="nav-section">Actions</div>
@@ -229,11 +230,21 @@
   const TODAY   = new Date(); TODAY.setHours(0,0,0,0);
 
   let chain = [];
+  let usersMap = {};
   let sort  = localStorage.getItem('keeper-history-sort') || 'newest';
 
   const itemId = new URLSearchParams(window.location.search).get('id');
   if (!itemId) { showError('No item ID provided.'); }
-  else { loadUser(); loadHistory(); }
+  else { Promise.all([loadUser(), loadUsers()]).then(() => loadHistory()); }
+
+  async function loadUsers() {
+    try {
+      const r = await fetch(`${API}/users`);
+      if (!r.ok) return;
+      const list = await r.json();
+      usersMap = Object.fromEntries(list.map(u => [u.id, u.displayName]));
+    } catch {}
+  }
 
   function go(path) { window.location.href = path; }
 
@@ -461,8 +472,7 @@
   // ── utilities ──
   function resolveUser(id) {
     if (!id) return 'unassigned';
-    if (id === USER_ID) return 'Dev User (Stub)';
-    return id.slice(0,8) + '…';
+    return usersMap[id] || (id.slice(0,8) + '…');
   }
   function ini(name) { return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
 
