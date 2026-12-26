@@ -88,6 +88,35 @@ paths:
   # ---------------------------------------------------------------------------
 
   /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: List or look up users
+      description: |
+        Returns all users ordered by `displayName`. Optional `email` performs a
+        case-insensitive normalized match; optional `q` performs a case-insensitive
+        substring match on `displayName` or `email`. See ADR-007.
+      parameters:
+        - name: email
+          in: query
+          required: false
+          schema:
+            type: string
+            format: email
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Matching user records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
     post:
       tags: [users]
       operationId: createUser
@@ -606,6 +635,29 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            Blocked by unresolved non-terminal (`open` or `deferred`) action items
+            on non-recurring topics (`title: UNRESOLVED_ITEMS`). Includes
+            `blockingItemIds`. See ADR-006 (amended 2026-12-25).
+          content:
+            application/problem+json:
+              schema:
+                type: object
+                properties:
+                  title:
+                    type: string
+                    example: UNRESOLVED_ITEMS
+                  status:
+                    type: integer
+                    example: 409
+                  detail:
+                    type: string
+                  blockingItemIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
         '422':
           description: Already finalized
           content:
@@ -2006,6 +2058,14 @@ components:
             If omitted, the system derives this from MinutesAttendee records.
             Can be set explicitly by Keeper when the extraction agent has
             determined the owner was absent.
+        sourceActionItemId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional lineage pointer to a prior ActionItem in the same
+            MeetingSeries. Validated to exist, belong to the same series,
+            and not introduce a cycle. See ADR-007.
 
     ActionItemUpdate:
       type: object
@@ -2025,10 +2085,21 @@ components:
           enum: [open, done, deferred]
           description: |
             Valid caller-initiated transitions: `open` → `done`, `open` ↔ `deferred`.
+            Transitioning an item to `deferred` on an `adhoc` topic automatically
+            promotes that topic to `recurring` (`isOpen = true`) so no non-terminal
+            item can ever disappear. See ADR-006 (amended 2026-12-25).
             `abandoned` is not accepted — it is system-set only. Passing `abandoned`
             returns HTTP 422 with error code `INVALID_STATUS_TRANSITION`.
         isRecurring:
           type: boolean
+        sourceActionItemId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Optional lineage pointer to a prior ActionItem in the same
+            MeetingSeries. Validated to exist, belong to the same series,
+            and not introduce a self-reference or cycle. See ADR-007.
 
     # -------------------------------------------------------------------------
     # ACTION ITEM NOTE

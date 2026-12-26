@@ -64,21 +64,25 @@ Keeper is what you talk to. Docket is what gets written. They are deployed and v
 
 ---
 
-## Repository Structure
+## Actual Repository Structure
 
 ```
 keeper-docket/
 ├── README.md                        ← you are here
 ├── CHANGELOG.md                     ← what changed and when
+├── CLAUDE.md                        ← workflow & engineering rules
 ├── docs/
 │   ├── 00-archaeology/              ← 4Minitz codebase analysis
-│   ├── 01-spec/                     ← feature spec derived from archaeology
-│   ├── 02-architecture/             ← Architecture Decision Records (ADRs)
-│   └── 03-blog-drafts/              ← markdown source for each blog post
+│   ├── 01-spec/                     ← feature spec, domain model, OpenAPI spec
+│   ├── 02-architecture/             ← Architecture Decision Records (ADRs 001–008)
+│   ├── 03-blog-drafts/              ← markdown source for blog posts
+│   └── 04-intents/                  ← intents & plans (AI-native SDLC)
 ├── src/
-│   ├── core/                        ← shared domain model
-│   ├── stack-azure/                 ← .NET 9 / Azure Bot Framework / Teams
-│   └── stack-portable/              ← Python / FastAPI / Slack Bolt
+│   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (167 tests)
+│   ├── keeper-portable/             ← Python Slack Bolt + Flask + Anthropic API agent
+│   ├── keeper-web/                  ← Flask proxy + HTML/HTMX browser review console
+│   ├── core/                        ← placeholder README only
+│   └── stack-azure/                 ← placeholder README only (Goal Line 2)
 └── archive/
     └── 4minitz-reference/           ← preserved reference from original project
 ```
@@ -87,35 +91,33 @@ keeper-docket/
 
 ## Current Status
 
-| Component | Status |
-|---|---|
-| Repo structure | ✅ Complete |
-| 4Minitz archaeology | ✅ Complete |
-| Architecture Decision Records | 🏗️ In progress |
-| Docket domain model | ✅ Complete |
-| Docket REST API | ✅ Complete |
-| Keeper — Azure Stack | 🔜 Pending |
-| Keeper — Portable Stack | 🔜 Pending |
+| Component | Status | Notes |
+|---|---|---|
+| Repo structure & archaeology | ✅ Complete | 4Minitz reviewed and documented |
+| Specs & ADRs (001–008) | ✅ Up to date | Amended 2026-12-25 (ADR-006, 007, 008) |
+| Docket REST API (`src/docket-azure`) | 🏗️ Hardening | 167 tests green; Phase 1 fixes queued in `INT-001-plan.md` |
+| Keeper — Portable (`src/keeper-portable`) | 🏗️ Reworking | Prototype ran Feb 2026; Phase 2 rebuild in `INT-001-plan.md` |
+| `keeper-web` (`src/keeper-web`) | 🏗️ Wiring | 4 pages wired; review console & dialogs queued in Phase 3 |
+| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Deferred until Goal Line 1 is complete and tested |
 
-This table reflects what actually exists in this repository right now. It is updated with each commit. If something says pending, it does not exist yet.
+This table reflects what actually exists in this repository right now. It is updated with each milestone. If something says pending, it does not exist yet.
 
 ---
 
-## The Two Stacks
+## Two Goal Lines (and Two Stacks)
 
-This project is intentionally implemented twice — not to demonstrate that one stack is better, but to demonstrate that the constraint is no longer implementation. Modern AI-assisted development tools generated both implementations from the same spec. The bottleneck is thinking, not typing. You don't have to pick one market over another because they run on different platforms. Instead, you can work out how to address the markets that make sense for your product and let AI work out the details. 
+- **Goal Line 1:** Finish a working, tested product on **one stack** first (`docket-azure` + `keeper-portable` + `keeper-web`), with stack-neutral specs, prompts, and evals.
+- **Goal Line 2:** Build a second stack from the exact same specs, OpenAPI contract, and evals — demonstrating that the problem comes first and the tools are chosen to fit.
 
-| | Azure Stack | Portable Stack |
+| | Target Azure Stack | Target Portable Stack |
 |---|---|---|
 | Language | C# / .NET 9 | Python 3.12 |
-| Bot interface | Azure Bot Framework → Teams | Slack Bolt SDK |
-| AI layer | Azure OpenAI + Semantic Kernel | OpenAI API / Ollama (swappable) |
-| Database | Azure SQL + Entity Framework Core | PostgreSQL |
-| Scheduling | Azure Durable Functions | Celery + Redis |
-| Deployment | Azure Container Apps | Docker Compose |
-| Auth | Azure AD / Entra ID | OAuth2 via Slack |
+| Channel interface | Azure Bot Framework → Teams | Slack Bolt SDK |
+| AI layer | Microsoft Agent Framework (ADR-004) | Anthropic API (currently implemented) |
+| Database | Azure SQL + EF Core (SQLite in dev) | PostgreSQL |
+| Review surface | Keeper (`keeper-web`) | Keeper (`keeper-web`) |
 
-See [ADR-001](docs/02-architecture/ADR-001-two-stack.md) for the reasoning behind this decision.
+See [ADR-001](docs/02-architecture/ADR-001-two-stack.md) and [ADR-008](docs/02-architecture/ADR-008-channels-vs-keeper-review-boundary.md).
 
 ---
 

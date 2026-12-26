@@ -253,9 +253,13 @@ An agenda item within a Minutes instance. Topics are the unit of carry-forward.
 | `createdAt` | TIMESTAMP | NOT NULL | |
 | `updatedAt` | TIMESTAMP | NOT NULL | |
 
-**Recurring vs. adhoc:** A `recurring` topic carries forward to the next Minutes
-automatically when that Minutes is created. An `adhoc` topic exists only in the
-Minutes it was created on.
+**Recurring vs. adhoc:** An `adhoc` topic is for items discovered and cleared
+within the meeting (reaching `done` or `abandoned` before finalization). A
+`recurring` topic carries forward automatically to the next Minutes when that
+Minutes is created. If an action item on an `adhoc` topic cannot be resolved and
+is transitioned to `deferred`, the parent topic is automatically promoted to
+`recurring` (`isOpen = true`) so no non-terminal item can ever disappear. See
+ADR-006 (amended 2026-12-25).
 
 **Carry-forward mechanism:** When new Minutes are created for a series, all
 `recurring` Topics from the most recent finalized Minutes where `isOpen = true` are
@@ -356,9 +360,11 @@ behavior — assignment in absentia is explicitly permitted — but it provides 
 for the owner who receives unexpected notification.
 
 **Carry-forward:** When new Minutes are created and a recurring Topic is carried
-forward, any `open` ActionItems on that Topic are also carried forward. The carried
-item is a new record with `sourceActionItemId` pointing to the item it came from.
-The original item's `status` is set to `deferred`. This creates an auditable chain:
+forward, any `open` or `deferred` ActionItems on that Topic are also carried forward.
+The carried item is a new record with `sourceActionItemId` pointing to the item it
+came from. The original item's `status` is set to `deferred`. Deferring an item on
+an `adhoc` topic promotes that topic to `recurring` (`isOpen = true`), guaranteeing
+that no non-terminal item can ever disappear. This creates an auditable chain:
 you can always reconstruct the full history of a commitment across meetings.
 
 **Keeper implication:** The extraction agent must not filter ActionItems based on

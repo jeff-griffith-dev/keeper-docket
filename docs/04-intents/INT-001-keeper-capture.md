@@ -1,93 +1,80 @@
 # INT-001: Keeper capture. A transcript becomes confirmed commitments in Docket
 
-**Status:** Draft. Needs Jeff's words and approval
+**Status:** Approved (2026-12-25)
 **Originator:** Jeff Griffith
-**Drafted:** 2026-09-21 (skeleton and evidence by Claude; the answers are Jeff's)
-**Stacks:** keeper-portable (Slack) first. See Q8.
+**Drafted:** 2026-09-21; **Decisions locked:** 2026-12-25
+**Goal Line:** Goal Line 1 — single working, tested stack (`docket-azure` + `keeper-portable` + `keeper-web`), with stack-neutral specs and evals so Goal Line 2 can prove stack independence.
 
-> How to use this draft: sections marked ✍️ are for Jeff to write in his own words.
-> Sections marked 🔎 are evidence Claude pulled from the repo. Correct them if they're wrong.
-> Resolve the Open Questions before asking for a plan.
+> **Related docs:** [INT-001-plan.md](INT-001-plan.md) · [ADR-006](../02-architecture/ADR-006-open-items-non-recurring-topics-at-finalization.md) · [ADR-007](../02-architecture/ADR-007-user-lookup-and-source-action-item-id.md) · [ADR-008](../02-architecture/ADR-008-channels-vs-keeper-review-boundary.md)
 
 ---
 
-## 1. Problem ✍️
-*One paragraph: what goes wrong today, for whom? (Post 1 has a good version.)*
+## 1. Problem
+In Professional Services and project delivery, meetings produce verbal commitments that are poorly captured, inconsistently followed up, and hard to audit after the fact. Teams need a reliable path from a meeting transcript to a structured, auditable commitment record in Docket — **without** losing items, misattributing owners, or silently writing unreviewed AI output into the permanent record.
 
-> _Jeff: write this._
+This project also has two goal lines:
+- **Goal Line 1:** Ship a working, tested product on **one stack** first (`docket-azure` + `keeper-portable` + `keeper-web`).
+- **Goal Line 2:** Build a second implementation from the same stack-neutral specs, prompts, and evals to demonstrate that the problem and spec come first, and the tools are chosen to fit.
 
-## 2. Why the first attempt stalled 🔎
-The Slack Keeper (Feb 26–27) worked end to end in under an hour, then turned into a hand-test-and-rework loop. Reading the code against Docket's spec suggests why: **Docket had a spec and Keeper didn't, so Keeper made up its own behavior and kept colliding with Docket's.**
+## 2. Why the first attempt stalled
+The Slack Keeper prototype (Feb 26–27, 2026) ran end to end quickly, then bogged down in hand-testing and rework. Auditing the code against Docket's specs showed why:
 
-| Area | Docket's spec says | Keeper does |
+| Area | Docket's spec says | First attempt did |
 |---|---|---|
-| Owner | `responsibleId` is a real user | Every item goes to `DOCKET_STUB_USER_ID`; the name the model found is dropped |
-| Meeting date | `scheduledFor` is when the meeting happened | Uses `now()`. The model is never told the meeting date, so "next week" has nothing to anchor to |
-| Confirmation | "Audit trail from transcript to **confirmed** action item" | Writes to Docket first, then says "React ✅ to confirm". No reaction handler exists |
-| Topic types | Docket's enum is `Adhoc` / `Recurring` only | Keeper's prompt tells the model to use `Recurring` or `Discussion`, and the code defaults to `Discussion`. keeper-web shows a third vocabulary (Discussion/Informational/Skipped). In Feb, every topic Keeper created came back as `Adhoc` (Chat_003) |
-| Carry-forward | Server-side carry-forward in `CreateMinutes` covers **Recurring topics only**. ADR-006 says a human-`Deferred` item is "carried forward to next meeting", but no Docket code does that for Adhoc topics | Keeper filled the gap: it finds human-Deferred items in the last finalized minutes and links new items by word overlap (≥2 shared words). **This is a spec gap, not just a Keeper bug:** nobody decided who carries human-deferred Adhoc items forward. In Session 3 the chain was patched by hand in Scalar. Keeper has never been shown to link items automatically |
-| API spec drift | OpenAPI `ActionItemCreate` / `ActionItemUpdate` have no `sourceActionItemId` | Session 3 added it to the Docket code so Keeper could set it. The code is now ahead of the spec, with no ADR |
-| Pre-creation gate | `POST /minutes` is refused while a draft exists in the series | Keeper never finalizes. In Session 3, Meeting 1 was deferred and finalized by hand before the second transcript could run. Meeting 2 is still a draft, so the next transcript will hit the gate |
-| Finalization | Minutes get finalized; ADR-006 says Keeper handles the unresolved-items exception | Keeper never finalizes, so later carry-forward (which reads only *finalized* minutes) never triggers |
-| Provenance | Keeper appends a `meeting`-phase note ("Extracted from transcript…") | No notes written |
-| Absent owners | Keeper sets `assignedInAbsentia` | Not set |
-| State | n/a | Series-selection replies are parked in an in-memory dict and lost on restart |
-| Tests | Docket: 167 tests | Keeper: none. Every change was checked by hand |
+| Owner | `responsibleId` is a real user | Every item went to `DOCKET_STUB_USER_ID`; `responsible_name` was dropped |
+| Meeting date | `scheduledFor` is when the meeting happened | Used `now()`. Prompt had no meeting date, so *"next week"*, *"Friday"*, *"end of month"* had no anchor |
+| Confirmation | Review & confirm before committing to Docket | Wrote to Docket first, then posted `"React ✅ to confirm"` with no reaction handler |
+| Review surface | Channels are intake/status only; review happens in Keeper | Tried to drive confirmation in Slack |
+| Topic types | `Adhoc` / `Recurring` only (`TopicType.cs`) | Prompt and code defaulted to `Discussion`, silently coerced to `Adhoc` |
+| Priority scale | `1` (Critical) to `5` (Minimal), default `3` | Prompt used inverted `1` (Low) to `4` (Critical), default `2` |
+| Carry-forward | `Adhoc` items resolve in-meeting; unresolved items become `Recurring` so no item ever disappears | `FinalizeMinutes` blocked `Open` only, letting `Deferred` on `Adhoc` disappear; Keeper patched the gap with a fuzzy `_match_deferred_item()` word-overlap matcher |
+| API spec drift | OpenAPI had no `sourceActionItemId` on create/update, no `409` on finalize, no `GET /users` | Code added `sourceActionItemId` without updating OpenAPI or writing an ADR |
+| Docket bugs | Real participants can be marked as attendees; notes include author; consistent JSON errors | `AddAttendee` had an inverted `participant != null` check; missing auth checks; missing `.ThenInclude(n => n.Author)`; `UnresolvedDraftsException` used PascalCase |
+| Provenance / Absentia | `meeting`-phase provenance note and `assignedInAbsentia` | Not written / not set |
+| Pending state | Survives process restart | Stored in an in-memory `_pending` dict |
+| Packaging & tests | Docket: 167 green tests | Keeper: `flask` missing from `requirements.txt`, hardcoded `verify=False`, zero tests/evals |
 
-The pattern: each hand test turned up one of these gaps, it got patched, and the patch exposed the next one. That's what happens when there are no acceptance criteria.
+## 3. Desired outcome
+1. A transcript arrives via a channel (Slack `.txt`/`.md`/mention) or directly in `keeper-web`.
+2. Keeper extracts proposed commitments using versioned prompts anchored to the **meeting date**, including a **verbatim evidence quote**, valid `TopicType` (`Adhoc`/`Recurring`), and Docket's priority scale (`1–5`, default `3`).
+3. Proposals are persisted (surviving restarts) and **nothing is written to Docket** until reviewed and confirmed in **Keeper (`keeper-web`)**.
+4. During review in `keeper-web`, the reviewer selects/verifies the series and meeting date, resolves unknown or role-only owners (e.g. `"Project Manager"`) via `GET /users`, reconciles mentions against already-carried-forward Draft items (avoiding duplicates), and edits/rejects/confirms each item.
+5. On confirmation, Keeper writes only through Docket's public API with real `responsibleId`s, `assignedInAbsentia`, and `meeting`-phase provenance notes.
+6. **No item ever disappears:** deferring an item on an `Adhoc` topic promotes that topic to `Recurring` (and keeps it `isOpen = true`), and `FinalizeMinutes` blocks both `Open` and `Deferred` items on non-`Recurring` topics.
+7. A **human** finalizes Minutes in `keeper-web`, which surfaces ADR-006 blockers inline.
 
-## 2a. What the February chats already said 🔎
-From `C:\Projects\4Minitiz\ChatHistory` (Chat_001–003):
-- **The product vision** (Chat_001, the conversation "outside with the dogs"): "Keeper, what's up today?" Keeper is the active agent you talk to, and Docket is the record. Capture is only half of it. Follow-up and briefing are the payoff (INT-002).
-- **The adoption test** (Chat_003): an "in-meeting helper… otherwise no one that I work with will use this." Keeper has to be invisible during the meeting and useful after it.
-- **Review flow**: the keeper-web plan includes a Submit Transcript page to "review before writing to Docket." Confirm-before-write was the intent all along.
-- **Known open items at the end of Chat_003**: user resolution (`resolveUser()` stub), "Project Manager" stored as an owner (a role, not a person), `scheduledFor` = now, and a second-transcript carry-forward test.
-- **Session 3** (Feb 27 evening, checkpoint saved as `ChatHistory/SessionCheckpoint_003.txt`): Keeper now auto-selects a single active series or asks which one; the word-overlap matcher was added; Docket was changed to accept `sourceActionItemId`. The chain rendered in item.html, **but Meeting 2's links were patched manually in Scalar**. The clean re-run (delete Meeting 2's draft, re-run Keeper, confirm the links are set automatically) is still outstanding.
-- **Undocumented decisions from Session 3** (need ADRs): *series creation belongs to the calendar/scheduling flow, not the Slack transcript flow; Slack asks when context is missing*, and *captured transcripts as a Docket entity is a V2 item*.
-- **The only saved transcript** is the "Bridge Project Kickoff" sample in Chat_003 (line ~2806). The second transcript isn't in the chat logs or the repo.
+## 4. Acceptance criteria
+- [ ] All Docket bugs, auth gaps, spec drift, and the `Adhoc → Recurring` carry-forward invariant are fixed with regression tests; `dotnet test` stays green.
+- [ ] Given the eval fixtures (starting with *Bridge Project Kickoff* Meeting 1 + synthetic Meeting 2), Keeper extracts commitments with evidence quotes, resolves relative dates (`March 15th`, `end of month` → `2026-02-28`, `Friday` → `2026-02-27`, `next week`) against the meeting date, uses only `Adhoc`/`Recurring`, uses priority `1–5`, and flags role-only owners like `Project Manager`.
+- [ ] Nothing is written to Docket before confirmation in `keeper-web`.
+- [ ] Every written item has a real `responsibleId` (never silently `DOCKET_STUB_USER_ID`), `assignedInAbsentia` properly set/derived, and a `meeting`-phase provenance note containing the source quote.
+- [ ] Restarting Keeper mid-proposal does not lose staged proposals.
+- [ ] Clean Meeting 2 end-to-end run: Meeting 1 finalized → Meeting 2 Draft created with Docket-owned carry-forward → Meeting 2 transcript reconciled in `keeper-web` → no duplicates, lineage chain renders with zero manual Scalar patching.
+- [ ] `keeper-web` has zero `alert()` stubs for core workflows (`openSeries`, *New series*, *New meeting*, *Add topic*, *Add note*, `resolveResponsible`).
 
-## 3. Proposed outcome ✍️ (draft for Jeff to edit)
-When a transcript is given to Keeper:
-1. Keeper proposes a set of commitments (owner, what, due date, topic), each with the transcript quote it came from.
-2. A person reviews the proposal and confirms, edits or rejects each item **before** anything is written to Docket. *(See Q1.)*
-3. Confirmed items land in the right series and minutes, with real owners, correct dates, provenance notes and absent-owner flags set.
-4. The run leaves nothing half-done in Docket, even when something fails partway through.
+## 5. Affected systems
+- `docs/` — Intent, plan, ADRs (006 amendment, 007, 008), OpenAPI, domain model, feature spec, README.
+- `src/docket-azure/` — Bug fixes, `Adhoc → Recurring` promotion, `FinalizeMinutes` guard, `GET /users`, auth checks, cycle guard, error casing, regression tests.
+- `src/keeper-portable/` — Versioned prompt/schema, persistent staging store, confirmation-triggered writer, eval suite & unit tests, packaging & SSL config fixes.
+- `src/keeper-web/` — Submit Transcript / Review Proposals console, real `GET /users` resolution, remaining CRUD dialogs.
 
-## 4. Acceptance criteria (how we'll know it's done) ✍️
-*Draft. Every criterion should be checkable by a test or an eval, not by eye.*
-- [ ] Given the eval transcripts, extraction recall ≥ __% and precision ≥ __% against hand-labelled expected commitments. *(Jeff sets the bar.)*
-- [ ] Relative dates resolve correctly against the meeting date for every date case in the eval set.
-- [ ] Every written item has a real `responsibleId`, or is explicitly marked unresolved and shown to the reviewer. It never silently falls back to the stub user.
-- [ ] Nothing is written to Docket before confirmation.
-- [ ] Clean re-run: processing the second Bridge Project transcript links carried items automatically (no Scalar patching) and creates no duplicates.
-- [ ] If Keeper restarts mid-conversation, it recovers or tells the user cleanly.
-- [ ] `dotnet test` still green; Docket's API unchanged (or changed through an ADR).
+## 6. Constraints
+- Keeper uses Docket's public API only — no Keeper-specific endpoints in v1 (ADR-002).
+- Prompts, schemas, and evals must remain **stack-neutral** to preserve Goal Line 2.
+- Paper trail maintained: intent → plan → CHANGELOG → ADRs.
 
-## 5. Affected systems 🔎
-- `src/keeper-portable/` (main change)
-- `src/keeper-web/`: only if review happens there (Q1). Its README already plans a "Submit Transcript" page with review before write.
-- `src/docket-azure/`: **should be untouched.** If a change looks necessary, stop and write an ADR.
+## 7. Out of scope (for INT-001)
+- Proactive follow-up and `"Keeper, what's up today?"` briefings (that is `INT-002`).
+- Second-stack implementation / Azure Keeper (`Goal Line 2`, after Goal Line 1 is complete).
+- Calendar/email ingestion and cross-series `Engagement` grouping (ADR-005 v2).
+- `CapturedTranscript` as a Docket entity (v2 candidate).
 
-## 6. Constraints ✍️ / 🔎
-- Keeper uses Docket's public API only; no Keeper-specific endpoints in v1 (feature spec, ADR-002).
-- Everything goes in the blog-friendly paper trail: intent → plan → CHANGELOG → ADRs.
-- *Jeff: budget or time box? Model or cost limits per transcript?*
-
-## 7. Out of scope (for this intent)
-- Follow-up and reminders ("Keeper, what's up today?"). That's INT-002.
-- The Teams/Azure Keeper, unless Q8 says otherwise.
-- Email and calendar ingestion, engagement grouping (ADR-005 v2).
-
-## 8. Open questions (resolve before planning)
-1. **Where does confirmation happen?** In the Slack thread (buttons or Block Kit), in keeper-web's review page, or both? Is a "confirm all" fast path OK?
-2. **Who is a user?** How should "Priya" in a transcript map to a Docket user: Slack user lookup, email, a manual alias table? What happens with an unknown name?
-3. **Meeting date and attendees**: where do they come from? The Feb sample has a `Meeting:` / `Date:` header. Is that a format we require, or should Keeper also handle raw Teams/Zoom exports (VTT, speaker-labelled)?
-4. **Carry-forward of human-deferred Adhoc items**: this is the core design gap. Options: (a) Docket carries every `Deferred` item forward server-side, not just Recurring topics (spec plus ADR-006 amendment); (b) Keeper proposes the links and the reviewer confirms them (the matcher becomes a suggestion); (c) both, with Docket owning the mechanics and Keeper owning the "is this the same commitment?" judgment. The topic-type vocabulary (`Adhoc`/`Recurring` vs `Discussion`) needs fixing either way.
-5. **Who finalizes minutes, and when?** Keeper after confirmation, a human in keeper-web, or later?
-6. **Eval set**: the Bridge Project Kickoff sample is recoverable from Chat_003. Do you still have the second transcript from Feb 27? Could anonymized versions of real meetings (e.g. the May–Nov 2025 weekly-then-daily series you described) be used, or should we write synthetic ones modelled on them?
-7. **Firm commitment vs. vague intention**: ADR-004 describes extract → validate → structure → review. Is that multi-step design still wanted for Python, or is it one prompt plus human review for v1?
-8. **Two-stack claim**: is the Azure Keeper still part of "finished"? If so, this intent should produce a stack-neutral Keeper spec that both implementations follow. If not, update ADR-001.
-9. **What does "finished" mean for the project as a whole?** A demo you can blog about, a tool you use on client engagements, or something others can deploy?
-
----
-*Next step once approved: Claude drafts `INT-001-plan.md` in plan mode (files to change, order, risks, how each acceptance criterion gets proven).*
+## 8. Resolved decisions (2026-12-25)
+1. **Two goal lines:** Goal Line 1 finishes one working, tested stack first; Goal Line 2 builds the second stack from the same specs/evals to demonstrate stack independence.
+2. **Channel vs. Keeper boundary (ADR-008):** Slack/Teams/Outlook are intake & status channels only. All review, editing, and confirmation happen **in Keeper (`keeper-web`)** before writing to Docket.
+3. **Carry-forward invariant (ADR-006 amendment):** Per `docket-feature-spec.md` §7, `Adhoc` topics are for requirements discovered and cleared before the next meeting. When an item cannot be resolved in-meeting, the topic becomes `Recurring` so no non-terminal item can ever disappear. Docket owns carry-forward mechanically; Keeper reconciles transcript mentions against Draft carried-forward items during review.
+4. **User resolution (ADR-007):** Add `GET /users` (list / optional email filter) to Docket. Keeper matches names and channel hints; reviewer resolves unknowns before write.
+5. **Finalization:** Human finalizes in `keeper-web`. Keeper writes confirmed items to Draft Minutes; UI surfaces ADR-006 blockers inline.
+6. **Series creation:** Belongs to the scheduling/management flow (`keeper-web`), not the Slack transcript flow.
+7. **Eval set:** Seed with the recovered *Bridge Project Kickoff* Meeting 1 transcript (`2026-02-26`) plus a synthetic Meeting 2 follow-up transcript (since Meeting 2 wasn't saved in `Chat_003.txt`).
+8. **Single-item abandon:** Deferred for UI decision in Phase 3 (current domain model keeps `Abandoned` system-set only).

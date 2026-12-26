@@ -111,11 +111,12 @@ be unique across all users.
 - Email is stored in canonical lowercase form regardless of input casing.
 - The created user has no SeriesParticipant memberships — they exist but belong to no series.
 
-**1.2 — Retrieve a user**
+**1.2 — Retrieve or look up users**
 
-Any authenticated caller may retrieve a user by ID.
+Any authenticated caller may retrieve a user by ID or list/search users.
 
 *Acceptance criteria:*
+- GET /users returns all User records ordered by displayName. Optional `?email=` filters by normalized exact match; optional `?q=` performs case-insensitive substring matching on displayName or email (ADR-007).
 - GET /users/{userId} returns the User record including id, email, displayName, and timestamps.
 - GET /users/{userId} for a non-existent ID returns HTTP 404.
 
@@ -766,13 +767,19 @@ does not roll back the finalization.
 - `notifyResponsibles` and `notifyAll` are independent boolean flags. Both may be true, both may be false, or either may be set independently.
 - Email delivery failure is logged but does not cause the API to return an error. The finalization is committed regardless.
 
-**12.3 — Finalization with open recurring topics**
+**12.3 — Finalization gate and open recurring topics**
+
+Finalization is blocked by any non-terminal (`open` or `deferred`) action item on a
+non-`recurring` topic (HTTP 409 `UNRESOLVED_ITEMS` with `blockingItemIds`; see
+ADR-006, amended 2026-12-25). Deferring an item on an `adhoc` topic automatically
+promotes the parent topic to `recurring` (`isOpen = true`).
 
 Finalization is not blocked by open recurring topics. A Minutes may be finalized
 with unresolved recurring topics — those topics carry forward to the next meeting.
 
 *Acceptance criteria:*
-- POST /minutes/{minutesId}/finalize succeeds regardless of whether any Topics have `isOpen: true`.
+- POST /minutes/{minutesId}/finalize returns HTTP 409 (`UNRESOLVED_ITEMS`) with `blockingItemIds` if any non-`recurring` topic contains an `open` or `deferred` action item.
+- POST /minutes/{minutesId}/finalize succeeds when all remaining non-terminal items are on `recurring` topics.
 - Open recurring topics are included in the Open Topics section of the full minutes email.
 - The carry-forward mechanism runs when the *next* Minutes is created, not at the time of finalization (see Feature Area 13).
 

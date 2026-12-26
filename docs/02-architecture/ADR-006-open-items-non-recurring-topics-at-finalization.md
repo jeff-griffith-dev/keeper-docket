@@ -1,6 +1,6 @@
 # ADR-006: Behavior of Open Action Items on Non-Recurring Topics at Finalization
 
-**Status**: Accpeted Option A - Keeper will need to handle the exception  
+**Status**: Accepted (Option A, amended 2026-12-25 — see Amendments below)  
 **Date**: 2026-02-26  
 **Context**: Docket Azure stack, `MinutesEndpoints.CreateMinutes`, carry-forward implementation
 
@@ -187,3 +187,21 @@ UPDATE - this has been implemented in the current code and test suites
 - `CarryForwardWorkflowTests.cs` — carry-forward test suite
 - Series archive cascade (auto-abandons all open items) — `SeriesEndpoints.cs`
 - Minutes abandon cascade (auto-abandons all open items) — `MinutesEndpoints.cs`
+
+---
+
+## Amendment — 2026-12-25: No Item May Disappear (`Adhoc → Recurring` Promotion)
+
+Reviewing `docket-feature-spec.md` §7 clarified the true invariant:
+
+- An `adhoc` topic is for items discovered **and cleared before the next meeting** (`Done` or `Abandoned`).
+- When an item on an `adhoc` topic cannot be resolved in the meeting and needs to return on the next agenda, **it becomes `recurring`**.
+- **Invariant:** No ActionItem that has been added to Docket and has not reached a terminal status (`Done` or `Abandoned`) may ever disappear. Someone must explicitly resolve or terminate it.
+
+The earlier implementation had a hole: `FinalizeMinutes` blocked `Open` items on non-recurring topics, but allowed `Deferred` items on `Adhoc` topics through — and `CreateMinutes` only carried forward `Recurring` topics. That caused `Deferred` items on `Adhoc` topics to be dropped silently, which in turn prompted Keeper to invent a fragile word-overlap matcher.
+
+**Required behavior (implemented in `INT-001` Phase 1):**
+
+1. When `PATCH /action-items/{actionItemId}` transitions an item to `Deferred` and its parent `Topic.Type == Adhoc`, Docket promotes `Topic.Type` to `Recurring` and ensures `Topic.IsOpen = true` atomically.
+2. `FinalizeMinutes` rejects **any non-terminal item** (`Open` **or** `Deferred`) on a non-`Recurring` topic with `409 Conflict` (`UNRESOLVED_ITEMS`), as defense-in-depth.
+3. Docket owns 100% of carry-forward mechanically via `CreateMinutes`. Keeper reconciles new transcript mentions against already-carried-forward Draft items during review in `keeper-web` (never duplicating them).

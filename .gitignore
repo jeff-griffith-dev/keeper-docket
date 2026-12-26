@@ -78,7 +78,10 @@ secrets.json
 ## Python
 __*__
 .env
-/src/keeper-portable/src/keeper/__init__.py
+.venv/
+*.db
+*.db-shm
+*.db-wal
 /src/docket-azure/src/Docket.Api/docket-dev.db
 /src/docket-azure/src/Docket.Api/docket-dev.db-shm
 /src/docket-azure/src/Docket.Api/docket-dev.db-wal
