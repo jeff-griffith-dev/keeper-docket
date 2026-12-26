@@ -131,14 +131,19 @@ The original plan was to implement Keeper on the Microsoft platform first. Howev
   - Wired remaining `alert()` stubs (`openSeries`, *New series*, *New meeting*, *Add topic*, inline `+ add` / `+ item`, topic context menu, *Add note*, detailed `409 UNRESOLVED_ITEMS` blocker list, domain-accurate `Abandoned` message).
   - **Verification:** leftover stub scan = `NONE`; Flask smoke check = `200` on `/health`, `/pages`, and all 5 `/app/*` pages.
 
-### Not yet run (pending live environment)
-- Live Anthropic eval run (`python evals/run_evals.py` — requires `ANTHROPIC_API_KEY`).
-- Live end-to-end browser walkthrough (Docket + Keeper + `keeper-web`, Meeting 1 → Finalize → Meeting 2 carry-forward → `item.html` lineage chain).
-- Pushing local commits (`a2a319e` through Phase 4) to `origin/main`.
+### Live product test & delivery prep (2026-12-26)
+- **Retired model fix caught by live eval:** `claude-sonnet-4-20250514` was retired on `2026-06-15` (API returned `404`). Updated `DEFAULT_MODEL` in `src/keeper-portable/src/keeper/claude.py` and `env.template` to **`claude-sonnet-4-6`**.
+- **Live Anthropic eval results (`python evals/run_evals.py`):**
+  - `bridge_meeting_1`: recall `1.0`, precision `1.0`, owners `4/4`, owner types `4/4` (`Project Manager` → `role_or_unknown`), dates `4/4`, grounded quotes `4/4`.
+  - `date_and_role_edge_cases`: recall `1.0`, precision `1.0`, owners `1/1`, dates `1/1`, grounded quotes `1/1`, forbidden vague items `[]`.
+  - `bridge_meeting_2`: recall `1.0`, owners `2/2`, owner types `2/2`, dates `2/2`, grounded quotes `4/4`, precision `0.5` (also extracted the two carried-forward status updates from Meeting 1).
+- **Live full-stack E2E test (`keeper-web :3001` → `Keeper :3000` → `Docket :57526`):** **ALL 44 checks passed** — `GET /users?q=`, no write before confirm, `role_or_unknown` blocking commit (`422`), `AddAttendee` working for real participant (`201`) & duplicate rejection (`409`), `meeting`-phase provenance notes with hydrated `author`, `409 UNRESOLVED_ITEMS` finalize gate, `Adhoc → Recurring` defer promotion, Meeting 2 auto-carry-forward, reconciliation `update_existing` (no duplicate), `assignedInAbsentia = true`, and 2-node `GET /action-items/{id}/history` lineage chain.
+- **Unit tests re-verified:** Keeper `12/12` passed (`0.232s`); Docket `176/176` passed.
+- **Delivery tooling:** Added [start-dev.ps1](start-dev.ps1) (one-command launcher for all 3 services) and [RUNNING.md](RUNNING.md) (setup, ports, `.env` keys, tests, workflow, troubleshooting).
 
 ### What comes next
-- Run the live eval suite and Meeting 1 → Meeting 2 walkthrough, record results, and mark `INT-001` `Done`.
-- Draft Blog Post 4 with the clean end-to-end evidence.
+- Use the app via `.\start-dev.ps1` and [RUNNING.md](RUNNING.md) (note: `http://127.0.0.1:3001` avoids Windows IPv6 `localhost` fallback latency).
+- Draft Blog Post 4 with the clean end-to-end evidence and eval results.
 - Decide whether `INT-002` (*"Keeper, what's up today?"* + reminders) precedes **Goal Line 2** (second stack).
 
 ---

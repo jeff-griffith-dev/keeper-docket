@@ -1,6 +1,6 @@
 # INT-001: Keeper capture. A transcript becomes confirmed commitments in Docket
 
-**Status:** Approved (2026-12-25)
+**Status:** Done (2026-12-26 — live evals & full-stack E2E passed)
 **Originator:** Jeff Griffith
 **Drafted:** 2026-09-21; **Decisions locked:** 2026-12-25
 **Goal Line:** Goal Line 1 — single working, tested stack (`docket-azure` + `keeper-portable` + `keeper-web`), with stack-neutral specs and evals so Goal Line 2 can prove stack independence.
@@ -44,13 +44,13 @@ The Slack Keeper prototype (Feb 26–27, 2026) ran end to end quickly, then bogg
 7. A **human** finalizes Minutes in `keeper-web`, which surfaces ADR-006 blockers inline.
 
 ## 4. Acceptance criteria
-- [ ] All Docket bugs, auth gaps, spec drift, and the `Adhoc → Recurring` carry-forward invariant are fixed with regression tests; `dotnet test` stays green.
-- [ ] Given the eval fixtures (starting with *Bridge Project Kickoff* Meeting 1 + synthetic Meeting 2), Keeper extracts commitments with evidence quotes, resolves relative dates (`March 15th`, `end of month` → `2026-02-28`, `Friday` → `2026-02-27`, `next week`) against the meeting date, uses only `Adhoc`/`Recurring`, uses priority `1–5`, and flags role-only owners like `Project Manager`.
-- [ ] Nothing is written to Docket before confirmation in `keeper-web`.
-- [ ] Every written item has a real `responsibleId` (never silently `DOCKET_STUB_USER_ID`), `assignedInAbsentia` properly set/derived, and a `meeting`-phase provenance note containing the source quote.
-- [ ] Restarting Keeper mid-proposal does not lose staged proposals.
-- [ ] Clean Meeting 2 end-to-end run: Meeting 1 finalized → Meeting 2 Draft created with Docket-owned carry-forward → Meeting 2 transcript reconciled in `keeper-web` → no duplicates, lineage chain renders with zero manual Scalar patching.
-- [ ] `keeper-web` has zero `alert()` stubs for core workflows (`openSeries`, *New series*, *New meeting*, *Add topic*, *Add note*, `resolveResponsible`).
+- [x] All Docket bugs, auth gaps, spec drift, and the `Adhoc → Recurring` carry-forward invariant are fixed with regression tests; `dotnet test` green (**176/176**).
+- [x] Given the eval fixtures (live run with `claude-sonnet-4-6`), Keeper extracts commitments with verbatim evidence quotes, resolves relative dates against the meeting date (`bridge_meeting_1`: recall `1.0`, precision `1.0`, `4/4` dates/owners/quotes; `date_and_role_edge_cases`: recall `1.0`, precision `1.0`; `bridge_meeting_2`: recall `1.0`, `2/2` dates/owners, `4/4` grounded quotes, precision `0.5` — also captured the 2 carried-forward status updates), uses only `Adhoc`/`Recurring`, uses priority `1–5`, and flags `Project Manager` as `role_or_unknown`.
+- [x] Nothing is written to Docket before confirmation in `keeper-web` (verified live: `0` Draft Minutes created prior to commit; `422` when owner unresolved).
+- [x] Every written item has a real `responsibleId` (never silently `DOCKET_STUB_USER_ID`), `assignedInAbsentia` properly set/derived (`Priya` → `true` verified live), and a `meeting`-phase provenance note containing the source quote and hydrated `author`.
+- [x] Restarting Keeper mid-proposal does not lose staged proposals (SQLite `StagingStore`, covered by restart persistence unit test).
+- [x] Clean Meeting 2 end-to-end run: Meeting 1 finalized (`409 UNRESOLVED_ITEMS` gate → `Done` + `Defer` auto-promotes `Adhoc → Recurring`) → Meeting 2 Draft created with Docket-owned carry-forward → Meeting 2 transcript reconciled in `keeper-web` → no duplicates, 2-node lineage chain verified via `GET /action-items/{id}/history` with zero manual Scalar patching.
+- [x] `keeper-web` has zero `alert()` stubs for core workflows (`openSeries`, *New series*, *New meeting*, *Add topic*, inline `+ add`, *Add note*, `resolveResponsible`).
 
 ## 5. Affected systems
 - `docs/` — Intent, plan, ADRs (006 amendment, 007, 008), OpenAPI, domain model, feature spec, README.

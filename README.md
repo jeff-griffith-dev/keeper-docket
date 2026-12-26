@@ -95,10 +95,12 @@ keeper-docket/
 |---|---|---|
 | Repo structure & archaeology | ✅ Complete | 4Minitz reviewed and documented |
 | Specs & ADRs (001–008) | ✅ Up to date | Amended 2026-12-25 (ADR-006, 007, 008) |
-| Docket REST API (`src/docket-azure`) | ✅ Phase 1 green | 176/176 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant |
-| Keeper — Portable (`src/keeper-portable`) | ✅ Phase 2 green | 12/12 unit tests passing; persistent staging, v1 prompt/schema, evals ready (live eval run pending) |
-| `keeper-web` (`src/keeper-web`) | ✅ Phase 3 wired | `/app/review` console added, user stubs & CRUD dialogs wired, 5/5 pages smoke-tested |
-| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Deferred until Goal Line 1 live walkthrough & `INT-001` sign-off |
+| Docket REST API (`src/docket-azure`) | ✅ Ready | 176/176 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant |
+| Keeper — Portable (`src/keeper-portable`) | ✅ Ready | 12/12 unit tests + live evals passing (`claude-sonnet-4-6`); persistent staging, v1 prompt/schema |
+| `keeper-web` (`src/keeper-web`) | ✅ Ready | `/app/review` console wired, real user lookup, all 44 live E2E checks passing |
+| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Deferred until `INT-002` / Blog Post 4 decision |
+
+**Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for ports, setup, tests, and troubleshooting.
 
 This table reflects what actually exists in this repository right now. It is updated with each milestone. If something says pending, it does not exist yet.
 

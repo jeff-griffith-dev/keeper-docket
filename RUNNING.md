@@ -1,0 +1,92 @@
+# Running Keeper / Docket Locally (Goal Line 1)
+
+## Quick Start (one command on Windows)
+
+```powershell
+cd C:\Projects\4Minitiz\Repo
+.\start-dev.ps1
+```
+
+That launches three titled PowerShell windows:
+
+| Service | URL | Purpose |
+|---|---|---|
+| **Docket API** | `https://localhost:57526` (Scalar docs: `/scalar/v1`) | Commitment store & REST API |
+| **Keeper** | `http://localhost:3000` (`/health`) | Transcript extraction, SQLite staging & Slack intake |
+| **keeper-web** | `http://localhost:3001` | Browser UI & Review Console |
+
+Start in the browser at **http://localhost:3001/app/attention** (or jump straight to **http://localhost:3001/app/review** to submit/review a transcript).
+
+---
+
+## First-Time Setup
+
+### 1. Docket API (`src/docket-azure`)
+- Requires **.NET 9 SDK** (or newer).
+- Dev DB is SQLite (`src/Docket.Api/docket-dev.db`, created & seeded automatically on startup).
+- Verify: `dotnet test src\docket-azure\Docket.sln` → **176 passed**.
+
+### 2. Keeper (`src/keeper-portable`)
+```powershell
+cd src\keeper-portable
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+copy env.template .env
+```
+Required `.env` keys:
+- `ANTHROPIC_API_KEY` — required for extraction
+- `KEEPER_MODEL` — defaults to `claude-sonnet-4-6`
+- `DOCKET_BASE_URL=https://localhost:57526`
+- `DOCKET_SSL_VERIFY=false` *(local dev cert only — set `true` in production)*
+- `KEEPER_WEB_URL=http://localhost:3001`
+- `KEEPER_STAGING_DB=keeper-staging.db`
+- `SLACK_BOT_TOKEN` & `SLACK_SIGNING_SECRET` — optional; leave blank if submitting transcripts only via `keeper-web`
+
+### 3. keeper-web (`src/keeper-web/server`)
+```powershell
+cd src\keeper-web\server
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+copy env.template .env
+```
+Required `.env` keys:
+- `DOCKET_BASE_URL=https://localhost:57526`
+- `DOCKET_SSL_VERIFY=false` *(local dev cert only)*
+- `KEEPER_BASE_URL=http://localhost:3000`
+- `PORT=3001`
+
+---
+
+## Tests & Evals
+
+```powershell
+# Docket (176 tests)
+dotnet test src\docket-azure\Docket.sln --verbosity minimal
+
+# Keeper unit tests (12 tests)
+src\keeper-portable\.venv\Scripts\python.exe -m unittest discover -s src\keeper-portable\tests -v
+
+# Extraction evals (uses ANTHROPIC_API_KEY)
+src\keeper-portable\.venv\Scripts\python.exe src\keeper-portable\evals\run_evals.py
+```
+
+---
+
+## Common Workflow
+
+1. Create or open a series in **Series** (`/app/series`). Ensure people who will own items exist as users and `Invited` participants.
+2. Submit a transcript via Slack or **Review Proposals** (`/app/review`). Nothing is written to Docket yet.
+3. Review every extracted commitment, evidence quote, due date, and `Adhoc`/`Recurring` type. Assign real Docket users for any flagged roles (e.g. `Project Manager`).
+4. Click **Confirm & Write to Docket** → opens **Draft Minutes** (`/app/minutes?id=...`).
+5. Click **Finalize**: Docket blocks any unresolved `Adhoc` item (`409 UNRESOLVED_ITEMS`). Mark it **Done**, or **Defer** it (which promotes its topic to `Recurring` so it carries forward automatically to the next meeting).
+6. Create the next meeting in `/app/series` and verify carried-forward items link cleanly in **Item History** (`/app/item?id=...`).
+
+---
+
+## Troubleshooting
+
+- **Slow responses on Windows (`~2.5s`):** use `http://127.0.0.1:3001` (and `http://127.0.0.1:3000` for `KEEPER_BASE_URL`) instead of `localhost` to avoid IPv6 `::1` fallback latency (~`0.5s` vs `~2.8s`).
+- **HTTPS cert error calling Docket:** ensure `DOCKET_SSL_VERIFY=false` is set in both `src/keeper-portable/.env` and `src/keeper-web/server/.env`.
+- **Slack socket/port:** `keeper-web` runs on `3001`, Keeper on `3000`. If Windows denies binding a port transiently, retry once or change `PORT` in `.env` (and update `KEEPER_BASE_URL` / `KEEPER_WEB_URL` to match).
+- **Anthropic `404 model not found`:** set `KEEPER_MODEL` in `src/keeper-portable/.env` to an active model (default: `claude-sonnet-4-6`).
+- **Pre-creation gate (`409 UNRESOLVED_DRAFTS_EXIST`):** finalize or abandon the existing Draft Minutes before creating the next meeting in that series.
