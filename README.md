@@ -95,10 +95,10 @@ keeper-docket/
 |---|---|---|
 | Repo structure & archaeology | ✅ Complete | 4Minitz reviewed and documented |
 | Specs & ADRs (001–008) | ✅ Up to date | Amended 2026-12-25 (ADR-006, 007, 008) |
-| Docket REST API (`src/docket-azure`) | 🏗️ Hardening | 167 tests green; Phase 1 fixes queued in `INT-001-plan.md` |
-| Keeper — Portable (`src/keeper-portable`) | 🏗️ Reworking | Prototype ran Feb 2026; Phase 2 rebuild in `INT-001-plan.md` |
-| `keeper-web` (`src/keeper-web`) | 🏗️ Wiring | 4 pages wired; review console & dialogs queued in Phase 3 |
-| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Deferred until Goal Line 1 is complete and tested |
+| Docket REST API (`src/docket-azure`) | ✅ Phase 1 green | 176/176 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant |
+| Keeper — Portable (`src/keeper-portable`) | ✅ Phase 2 green | 12/12 unit tests passing; persistent staging, v1 prompt/schema, evals ready (live eval run pending) |
+| `keeper-web` (`src/keeper-web`) | ✅ Phase 3 wired | `/app/review` console added, user stubs & CRUD dialogs wired, 5/5 pages smoke-tested |
+| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Deferred until Goal Line 1 live walkthrough & `INT-001` sign-off |
 
 This table reflects what actually exists in this repository right now. It is updated with each milestone. If something says pending, it does not exist yet.
 

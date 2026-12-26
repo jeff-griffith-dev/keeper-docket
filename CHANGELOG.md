@@ -104,3 +104,42 @@ The original plan was to implement Keeper on the Microsoft platform first. Howev
 
 ---
 
+## [2026-12-26] — Goal Line 1 Review, Carry-Forward Invariant, Persistent Staging & Review Console (INT-001)
+
+### What happened
+- **Phase 0 (`9226433`) — Intent, ADRs & Spec Alignment**
+  - Approved [INT-001-keeper-capture.md](docs/04-intents/INT-001-keeper-capture.md) and added [INT-001-plan.md](docs/04-intents/INT-001-plan.md).
+  - Locked Goal Line 1 (one working, tested stack with stack-neutral specs & evals) ahead of Goal Line 2 (second stack proving stack independence).
+  - Amended [ADR-006](docs/02-architecture/ADR-006-open-items-non-recurring-topics-at-finalization.md) with the *No Item May Disappear* rule (`Adhoc → Recurring` promotion on defer; `FinalizeMinutes` blocks both `Open` and `Deferred` on non-`Recurring` topics).
+  - Added [ADR-007](docs/02-architecture/ADR-007-user-lookup-and-source-action-item-id.md) (`GET /users` + `sourceActionItemId` validation) and [ADR-008](docs/02-architecture/ADR-008-channels-vs-keeper-review-boundary.md) (channels = intake & status only; review & confirm in Keeper before writing to Docket).
+  - Synced `docket-openapi.yaml`, `docket-domain-model.md`, `docket-feature-spec.md`, `README.md`, and `.gitignore` (fixed accidental ignore of `src/keeper-portable/src/keeper/__init__.py`; ignored `.venv/` and `*.db*`).
+- **Phase 1 (`4699610`) — Docket Fixes (`src/docket-azure/`)**
+  - Fixed inverted `participant != null` check in `MinutesEndpoints.AddAttendee` (non-participants → `404`, `Informed` → `422`, valid `Moderator`/`Invited` → `201`).
+  - Implemented `Adhoc → Recurring` promotion when deferring an ActionItem; expanded `FinalizeMinutes` gate to block both `Open` and `Deferred` on non-`Recurring` topics.
+  - Added `GET /users` with optional `?email=` and `?q=` filters.
+  - Added missing participant/moderator/invited auth checks (`AppendNote`, `ApplyLabel`, `RemoveLabel`, attendee endpoints), `.ThenInclude(n => n.Author)` eager loads, `SourceActionItemId` validation (same series, no self-ref/cycle), series-scoped cycle-guarded `GetActionItemHistory`, and camelCase JSON for `UnresolvedDraftsException`.
+  - **Verification:** `dotnet test` — **176 passed, 0 failed, 0 skipped** (up from 167).
+- **Phase 2 (`adf3892`) — Keeper Capture Backend (`src/keeper-portable/`)**
+  - Fixed `requirements.txt` (added `flask`, removed unused `uvicorn`) and made `DOCKET_SSL_VERIFY` fail-closed.
+  - Added versioned, stack-neutral prompt & schema (`prompts/extract_commitments.v1.md`, `prompts/extract_commitments.v1.schema.json`) anchored to `meeting_date`, using `Adhoc`/`Recurring` only and Docket's `1` (Critical)–`5` (Minimal) priority scale (fixing the inverted `1–4` scale).
+  - Added `evals/` fixtures (`bridge_meeting_1` verbatim from Feb 26, synthetic `bridge_meeting_2`, `date_and_role_edge_cases`) and `evals/run_evals.py`.
+  - Replaced write-before-confirm and in-memory `_pending` with SQLite `StagingStore` (`keeper-staging.db`), non-binding reconciliation helper (`reconcile.py`), confirmation-triggered writer (`commit.py`), intake-only Slack adapter (`app.py`), and HTTP `/proposals*` routes (`run.py`).
+  - **Verification:** `unittest` — **12/12 passed** (`0.275s`); `evals/run_evals.py --dry-run` — all 3 fixtures OK.
+- **Phase 3 (`67bdad8`) — `keeper-web` Review Console (`src/keeper-web/`)**
+  - Added `keeper_proxy.py` (`/keeper/*` → Keeper API) and new `/app/review` page (`review.html`) matching the dark IBM Plex theme.
+  - Replaced `'Dev User (Stub)'` with cached `GET /api/users` lookup in `minutes.html` and `item.html`.
+  - Wired remaining `alert()` stubs (`openSeries`, *New series*, *New meeting*, *Add topic*, inline `+ add` / `+ item`, topic context menu, *Add note*, detailed `409 UNRESOLVED_ITEMS` blocker list, domain-accurate `Abandoned` message).
+  - **Verification:** leftover stub scan = `NONE`; Flask smoke check = `200` on `/health`, `/pages`, and all 5 `/app/*` pages.
+
+### Not yet run (pending live environment)
+- Live Anthropic eval run (`python evals/run_evals.py` — requires `ANTHROPIC_API_KEY`).
+- Live end-to-end browser walkthrough (Docket + Keeper + `keeper-web`, Meeting 1 → Finalize → Meeting 2 carry-forward → `item.html` lineage chain).
+- Pushing local commits (`a2a319e` through Phase 4) to `origin/main`.
+
+### What comes next
+- Run the live eval suite and Meeting 1 → Meeting 2 walkthrough, record results, and mark `INT-001` `Done`.
+- Draft Blog Post 4 with the clean end-to-end evidence.
+- Decide whether `INT-002` (*"Keeper, what's up today?"* + reminders) precedes **Goal Line 2** (second stack).
+
+---
+

@@ -1,7 +1,7 @@
 # INT-001 Plan: Finish Goal Line 1 (Docket + Keeper Capture + keeper-web)
 
 **Intent:** [INT-001-keeper-capture.md](INT-001-keeper-capture.md)  
-**Status:** Drafted — awaiting approval before Phase 1 code changes  
+**Status:** Phases 0–3 implemented & committed (`9226433`, `4699610`, `adf3892`, `67bdad8`); Phase 4 docs complete — live eval & browser walkthrough pending before marking `INT-001` Done  
 **Date:** 2026-12-25  
 **Related ADRs:** [ADR-006](../02-architecture/ADR-006-open-items-non-recurring-topics-at-finalization.md) · [ADR-007](../02-architecture/ADR-007-user-lookup-and-source-action-item-id.md) · [ADR-008](../02-architecture/ADR-008-channels-vs-keeper-review-boundary.md)
 
