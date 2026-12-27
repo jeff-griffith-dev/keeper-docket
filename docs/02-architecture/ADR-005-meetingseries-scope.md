@@ -1,6 +1,6 @@
 # ADR-005: MeetingSeries Scope and Engagement-Level Grouping
 
-**Status:** Accepted  
+**Status:** Accepted (v1 scope unchanged; v2 1:N `EngagementId` assumption flagged for user validation — see Discovery Note 2026-12-27)  
 **Date:** 2026-02-24  
 **Author:** Jeff Griffith  
 
@@ -155,3 +155,46 @@ decision. Deferred pending feedback from actual usage patterns.
   problem was not in scope for it
 - ADR-002 — Keeper/Docket architectural split; Keeper is the intended solver
   for cross-series coordination
+
+---
+
+## Discovery Note — 2026-12-27: Real-World Multi-Party Topology & Backlog Boundary
+
+> **Status:** Open for user validation before any v2 schema change. No code or schema changes made.
+
+Walking through a concrete Professional Services scenario surfaced structural constraints that **invalidate the reserved v2 1:N `MeetingSeries.EngagementId` assumption** above and clarify the boundary between Docket and execution tools (e.g. Jira).
+
+### Real-World Scenario (4 Parties, Multi-Project Worker)
+Example: End Customer → Print Vendor → Design Vendor (**running Keeper/Docket**) → Worker (employee or contractor). Workers are commonly assigned to ~4 active projects across different vendor PMs and customers, spending up to ~25% of their week in project meetings.
+
+| # | Meeting | Participants | Scope | Key Docket Implication |
+|---|---|---|---|---|
+| 1 | End customer ↔ print vendor | External only | Single project | Outside Keeper's visibility |
+| 2 | Full weekly project meeting | All 4 parties | Single project | Shared record |
+| 3 | Customer "internal only" weekly | Customer ↔ vendor PM | Single project | Assigns tasks to **absent worker**; internal vendor context must stay separate |
+| 4 | Vendor PM-only weekly | Vendor PMs | **All projects** | **Multi-project series**; assigns tasks to **absent workers**; handles loading & progress |
+| 5 | PM ↔ worker weekly (status) | Vendor PM + worker | **All projects shared by that pair** | **Multi-project series**; status only, minimal technical detail |
+| 6 | PM ↔ worker weekly (technical) | Vendor PM + worker | Single project | Cross-functional technical alignment |
+| 7 | Daily standup | Technical staff only | Sprint / backlog | Tracked in Jira / backlog manager, **not** Docket |
+
+### Three Architectural Findings
+
+1. **1:N `MeetingSeries.EngagementId` will not hold up.**
+   - Meetings #4 and #5 span **multiple projects inside a single `Minutes` record**, while a single project spans Meetings #2, #3, #4, #5, and #6.
+   - At minimum, `Series ↔ Project/Engagement` is **M:N** — and in multi-project series (#4, #5), **Topic or ActionItem** is the level that actually belongs to a specific project.
+
+2. **`assignedInAbsentia` is a core workflow, not an edge case.**
+   - Meetings #3 and #4 assign tasks to absent workers every week by design.
+   - Today Docket permits absent assignment only if the owner is already a `SeriesParticipant` — which conflicts with keeping PM-only or customer-facing invite lists clean.
+
+3. **Docket ↔ Backlog Manager (Jira) boundary: *what* vs. *how*.**
+   - *Docket is a manager's tool that knows **what** workers do, **not how** they do it.*
+   - Daily standup tasks spawned in Jira do **not** belong in Docket.
+   - Only a **subset** of Docket commitments need to cross into a backlog manager, where the worker explicitly accepts the task onto a committed sprint (not a 1:1 mirror of all items).
+
+### Open Questions for User Feedback (Before Writing v2 Schema)
+- When a task is assigned to an absent worker in Meeting #3 or #4, who owns the due date — provisional from the PM until the worker accepts, or confirmed by the worker?
+- How should visibility/confidentiality boundaries work between Meeting #3 (customer-facing) and Meeting #4 (internal PM loading) when both touch the same project and worker?
+- For a worker juggling 4 projects / 4 PMs, what should their primary view show (e.g. commitments awaiting acceptance/status across all PMs)?
+- What lightweight link (if any) belongs between a Docket `ActionItem` and an external backlog item (e.g. reference ID + coarse status, never subtasks)?
+- Which real user workflows actually trigger cross-series handoffs often enough to justify schema changes over lightweight conventions?
