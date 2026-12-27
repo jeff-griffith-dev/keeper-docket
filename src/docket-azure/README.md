@@ -33,8 +33,8 @@ dotnet ef migrations add InitialCreate `
 dotnet run --project src\Docket.Api
 ```
 
-The API starts at `https://localhost:5001` (or `http://localhost:5000`).  
-Scalar API reference is available at `https://localhost:5001/scalar/v1`.
+The API starts at `https://localhost:57526` (or `http://localhost:57527`).  
+Interactive API documentation (Scalar — the .NET 9 alternative to Swagger UI) is available in `Development` mode at `https://localhost:57526/scalar/v1` (raw OpenAPI JSON at `https://localhost:57526/openapi/v1.json`).
 
 ---
 

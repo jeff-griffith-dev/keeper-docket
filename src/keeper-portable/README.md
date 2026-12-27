@@ -18,6 +18,10 @@ copy env.template .env   # fill in your values
 python run.py            # http://localhost:3000
 ```
 
+## Documentation
+- **[SLACK.md](SLACK.md)** — `POST /slack/events` webhook setup, ngrok forwarding, required Slack scopes/events, example payloads, and troubleshooting.
+- **[../../RUNNING.md](../../RUNNING.md)** — starting all three services, Scalar API docs, and `.env` setup.
+
 ## Tests & Evals
 ```bash
 python -m unittest discover -s tests -v

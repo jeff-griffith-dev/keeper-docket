@@ -72,6 +72,26 @@ src\keeper-portable\.venv\Scripts\python.exe src\keeper-portable\evals\run_evals
 
 ---
 
+## Browsing the Docket API (Scalar — the .NET 9 Alternative to Swagger UI)
+
+Docket does **not** use Swashbuckle/Swagger UI. Because it targets **.NET 9**, it uses `Microsoft.AspNetCore.OpenApi` + **Scalar** (`Scalar.AspNetCore`), which provides an interactive API explorer and request runner similar to Swagger UI.
+
+With Docket running in `Development` mode (`.\start-dev.ps1` sets `ASPNETCORE_ENVIRONMENT=Development`):
+
+- **Interactive API explorer (Scalar):** [https://localhost:57526/scalar/v1](https://localhost:57526/scalar/v1) *(HTTP fallback: `http://localhost:57527/scalar/v1`)*
+- **Raw OpenAPI JSON:** `https://localhost:57526/openapi/v1.json`
+- **Health check:** `https://localhost:57526/health`
+
+> Both `/scalar/v1` and `/openapi/v1.json` are enabled **only** when `ASPNETCORE_ENVIRONMENT=Development`. If your browser warns about the localhost HTTPS certificate, either accept the dev cert warning, run `dotnet dev-certs https --trust`, or use `http://localhost:57527/scalar/v1`.
+
+---
+
+## Slack Integration (`POST /slack/events`)
+
+Slack connects to Keeper via HTTP (`POST /slack/events` on port `3000`, typically exposed locally through `ngrok http 3000`). Full setup, required OAuth scopes, event subscriptions, example payloads, and troubleshooting are documented in **[src/keeper-portable/SLACK.md](src/keeper-portable/SLACK.md)**.
+
+---
+
 ## Common Workflow
 
 1. Create or open a series in **Series** (`/app/series`). Ensure people who will own items exist as users and `Invited` participants.
