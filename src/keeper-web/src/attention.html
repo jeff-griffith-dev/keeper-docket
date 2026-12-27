@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Keeper — My Attention</title>
+  <title>Keeper — What's New</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -17,17 +17,20 @@
       --border:       #2a2d35;
       --border-light: #343840;
 
-      --text-primary:   #e8eaed;
-      --text-secondary: #8b909a;
-      --text-muted:     #555a66;
+      --text-primary:   #edf0f4;
+      --text-secondary: #b0b7c3;
+      --text-muted:     #8f97a4;
 
-      --overdue:    #e05252;
+      --overdue:    #f06060;
       --overdue-bg: #1f1214;
-      --due-soon:   #e09052;
+      --due-soon:   #ea9c5e;
       --due-soon-bg:#1a1510;
-      --on-track:   #52a882;
+      --on-track:   #5eb890;
       --on-track-bg:#0f1a15;
-      --no-date:    #6b7280;
+      --carry:      #b591ff;
+      --carry-bg:   #1a1530;
+      --carry-bdr:  #2a2040;
+      --no-date:    #9aa2b0;
 
       --accent:     #4a9eff;
       --accent-dim: #1a3a5c;
@@ -47,7 +50,9 @@
       min-height: 100vh;
       line-height: 1.5;
     }
-    button { cursor: pointer; border: none; background: none; font: inherit; color: inherit; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    a { color: inherit; text-decoration: none; }
 
     .shell {
       display: grid;
@@ -107,151 +112,331 @@
       padding: 1px 6px; border-radius: 10px;
       background: var(--overdue); color: white; font-weight: 500;
     }
-    .nav-badge.warn { background: var(--due-soon); }
+    .nav-badge.accent { background: var(--accent); color: #08121f; }
+    .nav-badge.warn { background: var(--due-soon); color: #161006; }
     .nav-badge.neutral { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
     .sidebar-footer { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--border); }
     .sidebar-footer-text { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); line-height: 1.6; }
 
     /* ── Main ───────────────────────────────────────────────────── */
-    .main { overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 24px; }
-
-    .page-header { display: flex; align-items: baseline; gap: 16px; }
-    .page-title { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
-    .page-subtitle { font-size: 12px; color: var(--text-muted); font-family: var(--font-mono); }
-    .page-actions { margin-left: auto; display: flex; gap: 8px; }
-    .btn {
-      padding: 6px 14px; border-radius: var(--radius);
-      font-size: 12px; font-weight: 500; transition: all 0.1s;
+    .main {
+      overflow-y: auto; padding: 24px 28px;
+      display: flex; flex-direction: column; gap: 22px;
+      max-width: 1120px;
     }
-    .btn-ghost { color: var(--text-secondary); border: 1px solid var(--border); }
+
+    .page-header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .page-title { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+    .page-subtitle { font-size: 12px; color: var(--text-secondary); font-family: var(--font-mono); }
+    .last-checked-pill {
+      font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);
+      padding: 2px 9px; border-radius: 10px;
+      background: var(--bg-surface); border: 1px solid var(--border);
+    }
+    .page-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+    .btn {
+      padding: 6px 13px; border-radius: var(--radius);
+      font-size: 12px; font-weight: 500; transition: all 0.1s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-ghost { color: var(--text-secondary); border: 1px solid var(--border); background: var(--bg-surface); }
     .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-light); }
+    .btn-accent { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent); }
+    .btn-accent:hover { background: var(--accent); color: #08121f; }
+    .btn-primary { background: var(--accent); color: #08121f; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-danger { color: var(--overdue); border: 1px solid #3a1818; background: var(--overdue-bg); }
+    .btn-danger:hover { border-color: var(--overdue); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* ── Summary strip ──────────────────────────────────────────── */
-    .summary-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .summary-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
     .summary-card {
       background: var(--bg-surface); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 14px 16px;
+      border-radius: var(--radius-lg); padding: 13px 15px;
       display: flex; flex-direction: column; gap: 4px;
+      transition: border-color 0.12s, background 0.12s;
     }
+    .summary-card.clickable { cursor: pointer; }
+    .summary-card.clickable:hover { border-color: var(--border-light); background: var(--bg-raised); }
+    .summary-card.info  { border-color: #274e78; background: #101925; }
     .summary-card.alert { border-color: var(--overdue); background: var(--overdue-bg); }
     .summary-card.warn  { border-color: var(--due-soon); background: var(--due-soon-bg); }
-    .summary-value { font-family: var(--font-mono); font-size: 28px; font-weight: 500; line-height: 1; }
+    .summary-card.carry { border-color: var(--carry-bdr); background: var(--carry-bg); }
+    .summary-value { font-family: var(--font-mono); font-size: 26px; font-weight: 500; line-height: 1; }
+    .summary-card.info  .summary-value { color: var(--accent); }
     .summary-card.alert .summary-value { color: var(--overdue); }
     .summary-card.warn  .summary-value { color: var(--due-soon); }
-    .summary-card:not(.alert):not(.warn) .summary-value { color: var(--text-primary); }
-    .summary-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--font-mono); }
+    .summary-card.carry .summary-value { color: var(--carry); }
+    .summary-label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--font-mono); }
 
-    /* ── Item groups ────────────────────────────────────────────── */
+    /* ── Sections ───────────────────────────────────────────────── */
+    .section-card {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); overflow: hidden;
+    }
+    .section-head {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 16px; border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.01);
+    }
+    .section-title {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-secondary);
+    }
+    .section-count {
+      font-family: var(--font-mono); font-size: 10px;
+      padding: 1px 7px; border-radius: 10px;
+      background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .section-head-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .section-body { display: flex; flex-direction: column; }
+
+    .caught-up-strip {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 16px; border-radius: var(--radius-lg);
+      background: var(--on-track-bg); border: 1px solid #1b3b2c;
+      font-family: var(--font-mono); font-size: 12px; color: var(--on-track);
+    }
+
+    /* ── Delta / What's New rows ────────────────────────────────── */
+    .delta-row {
+      display: grid; grid-template-columns: 24px 1fr auto;
+      align-items: start; gap: 12px;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      cursor: pointer; transition: background 0.1s;
+    }
+    .delta-row:last-child { border-bottom: none; }
+    .delta-row:hover { background: var(--bg-hover); }
+    .delta-row.kind-assigned_in_absentia { border-left: 3px solid var(--carry); }
+    .delta-row.kind-new_assignment       { border-left: 3px solid var(--accent); }
+    .delta-row.kind-carried_forward      { border-left: 3px solid var(--carry); }
+    .delta-row.kind-new_note             { border-left: 3px solid #38bdf8; }
+    .delta-row.kind-watched_status_change{ border-left: 3px solid var(--on-track); }
+    .delta-row.kind-pending_proposal     { border-left: 3px solid var(--due-soon); }
+
+    .delta-icon { font-size: 14px; text-align: center; padding-top: 1px; }
+    .delta-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .delta-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .delta-summary { font-size: 13px; color: var(--text-primary); font-weight: 500; }
+    .delta-detail { font-size: 12px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .delta-time { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+
+    /* ── Chips ──────────────────────────────────────────────────── */
+    .chip {
+      font-family: var(--font-mono); font-size: 10px;
+      padding: 1px 6px; border-radius: 3px; white-space: nowrap;
+      border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg-raised);
+    }
+    .chip-new      { background: var(--accent-dim); color: var(--accent); border-color: #265180; }
+    .chip-absentia { background: var(--carry-bg); color: var(--carry); border-color: var(--carry-bdr); }
+    .chip-carried  { background: var(--carry-bg); color: var(--carry); border-color: var(--carry-bdr); }
+    .chip-warn     { background: var(--due-soon-bg); color: var(--due-soon); border-color: #3a2a10; }
+    .chip-ok       { background: var(--on-track-bg); color: var(--on-track); border-color: #1b3b2c; }
+    .chip-err      { background: var(--overdue-bg); color: var(--overdue); border-color: #3a1818; }
+    .chip-reminder { background: #1e1929; color: #d8b4fe; border-color: #3b2d59; }
+
+    /* ── Reminders & Proposals rows ─────────────────────────────── */
+    .rem-row {
+      display: grid; grid-template-columns: 20px 1fr auto auto;
+      align-items: center; gap: 12px;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+    }
+    .rem-row:last-child { border-bottom: none; }
+    .rem-row.due-now { background: var(--due-soon-bg); }
+    .rem-title { font-size: 13px; font-weight: 500; color: var(--text-primary); cursor: pointer; }
+    .rem-title:hover { color: var(--accent); }
+    .rem-note { font-size: 12px; color: var(--text-secondary); }
+    .rem-date { font-family: var(--font-mono); font-size: 11px; color: var(--due-soon); white-space: nowrap; }
+    .rem-row:not(.due-now) .rem-date { color: var(--text-muted); }
+    .rem-actions { display: flex; gap: 6px; }
+
+    .prop-row {
+      display: grid; grid-template-columns: 1fr auto auto;
+      align-items: center; gap: 14px;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+    }
+    .prop-row:last-child { border-bottom: none; }
+    .prop-row:hover { background: var(--bg-hover); }
+    .prop-title { font-size: 13px; font-weight: 500; }
+    .prop-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+
+    /* ── Item groups (My Commitments) ───────────────────────────── */
+    .commitments-wrap { display: flex; flex-direction: column; gap: 16px; }
     .item-group { display: flex; flex-direction: column; gap: 0; }
-    .group-header { display: flex; align-items: center; gap: 10px; padding: 8px 0 6px; border-bottom: 1px solid var(--border); margin-bottom: 2px; }
-    .group-label { font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.1em; }
-    .group-label.overdue  { color: var(--overdue); }
-    .group-label.due-soon { color: var(--due-soon); }
-    .group-label.on-track { color: var(--on-track); }
-    .group-label.no-date  { color: var(--no-date); }
-    .group-count { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+    .group-header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 0; border-bottom: 1px solid var(--border); margin-bottom: 2px;
+    }
+    .group-label {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .group-label.overdue     { color: var(--overdue); }
+    .group-label.dueToday    { color: var(--overdue); }
+    .group-label.dueThisWeek { color: var(--due-soon); }
+    .group-label.onTrack     { color: var(--on-track); }
+    .group-label.noDate      { color: var(--no-date); }
+    .group-count { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
 
-    /* ── Item row ───────────────────────────────────────────────── */
     .item-row {
       display: grid;
-      grid-template-columns: 20px 1fr auto auto auto;
+      grid-template-columns: 18px 1fr auto auto auto;
       align-items: center; gap: 12px;
-      padding: 9px 8px; border-radius: var(--radius);
+      padding: 9px 10px; border-radius: var(--radius);
       cursor: pointer; transition: background 0.1s;
-      animation: fadeIn 0.2s ease both;
+      animation: fadeIn 0.18s ease both;
     }
     .item-row:hover { background: var(--bg-hover); }
     .item-row.overdue { background: var(--overdue-bg); }
     .item-row.overdue:hover { background: #271519; }
+    .item-row.dueToday { background: #1d1510; }
+    .item-row.dueToday:hover { background: #261b13; }
 
     .item-indicator { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; justify-self: center; }
-    .item-indicator.overdue  { background: var(--overdue); }
-    .item-indicator.due-soon { background: var(--due-soon); }
-    .item-indicator.on-track { background: var(--on-track); }
-    .item-indicator.no-date  { background: var(--no-date); }
+    .item-indicator.overdue     { background: var(--overdue); }
+    .item-indicator.dueToday    { background: var(--overdue); box-shadow: 0 0 6px var(--overdue); }
+    .item-indicator.dueThisWeek { background: var(--due-soon); }
+    .item-indicator.onTrack     { background: var(--on-track); }
+    .item-indicator.noDate      { background: var(--no-date); }
 
-    .item-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .item-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .item-title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .item-title { font-size: 13px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .item-meta { display: flex; align-items: center; gap: 8px; }
-    .item-series { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
-    .item-topic  { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+    .item-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .item-series, .item-topic { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
     .meta-sep { color: var(--border-light); font-size: 10px; }
-
-    .item-absentia {
-      font-family: var(--font-mono); font-size: 10px;
-      padding: 1px 6px; border-radius: 2px;
-      background: var(--bg-raised); color: var(--text-muted);
-      border: 1px solid var(--border); white-space: nowrap;
+    .item-note-preview {
+      font-size: 11px; color: var(--text-secondary); font-style: italic;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 620px;
     }
 
     .item-due { font-family: var(--font-mono); font-size: 11px; white-space: nowrap; text-align: right; }
-    .item-due.overdue  { color: var(--overdue); font-weight: 500; }
-    .item-due.due-soon { color: var(--due-soon); }
-    .item-due.on-track { color: var(--text-muted); }
-    .item-due.no-date  { color: var(--text-muted); }
+    .item-due.overdue     { color: var(--overdue); font-weight: 500; }
+    .item-due.dueToday    { color: var(--overdue); font-weight: 500; }
+    .item-due.dueThisWeek { color: var(--due-soon); }
+    .item-due.onTrack     { color: var(--text-muted); }
+    .item-due.noDate      { color: var(--text-muted); }
 
     .item-priority { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 2px; white-space: nowrap; }
-    .priority-4 { background: #2a1010; color: var(--overdue);  border: 1px solid #3a1515; }
-    .priority-3 { background: #1f1810; color: var(--due-soon); border: 1px solid #2e2210; }
-    .priority-2 { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
-    .priority-1 { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
 
-    .item-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.1s; }
-    .item-row:hover .item-actions { opacity: 1; }
+    .item-actions { display: flex; gap: 4px; opacity: 0.25; transition: opacity 0.1s; }
+    .item-row:hover .item-actions,
+    .watch-row:hover .item-actions { opacity: 1; }
     .item-action-btn {
       padding: 3px 8px; border-radius: var(--radius);
       font-size: 11px; font-family: var(--font-mono);
       border: 1px solid var(--border); color: var(--text-secondary);
-      background: var(--bg-surface); transition: all 0.1s;
+      background: var(--bg-surface); transition: all 0.1s; white-space: nowrap;
     }
     .item-action-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
     .item-action-btn.done:hover { border-color: var(--on-track); color: var(--on-track); background: var(--on-track-bg); }
+    .item-action-btn.unwatch:hover { border-color: var(--overdue); color: var(--overdue); background: var(--overdue-bg); }
+
+    /* ── Watched items ──────────────────────────────────────────── */
+    .watch-row {
+      display: grid; grid-template-columns: 1fr auto auto auto;
+      align-items: center; gap: 12px;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      cursor: pointer; transition: background 0.1s;
+    }
+    .watch-row:last-child { border-bottom: none; }
+    .watch-row:hover { background: var(--bg-hover); }
+    .watch-row.has-update { border-left: 3px solid var(--on-track); }
+    .status-pill {
+      font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+      padding: 2px 7px; border-radius: 3px; white-space: nowrap;
+    }
+    .st-open      { background: var(--accent-dim); color: var(--accent); border: 1px solid #265180; }
+    .st-deferred  { background: var(--carry-bg); color: var(--carry); border: 1px solid var(--carry-bdr); }
+    .st-done      { background: var(--on-track-bg); color: var(--on-track); border: 1px solid #1b3b2c; }
+    .st-abandoned { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
+    .st-unknown   { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
+
+    .empty-inline {
+      padding: 16px; font-family: var(--font-mono); font-size: 12px;
+      color: var(--text-muted);
+    }
 
     /* ── Context menu ───────────────────────────────────────────── */
     .context-menu {
       position: fixed; background: var(--bg-raised);
       border: 1px solid var(--border-light); border-radius: var(--radius-lg);
-      padding: 4px; min-width: 180px; z-index: 1000;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: none;
+      padding: 4px; min-width: 190px; z-index: 1000;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45); display: none;
     }
     .context-menu.visible { display: block; }
     .ctx-section { padding: 4px 8px 2px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
     .ctx-item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius); font-size: 12px; color: var(--text-secondary); cursor: pointer; transition: background 0.1s, color 0.1s; }
     .ctx-item:hover { background: var(--bg-hover); color: var(--text-primary); }
-    .ctx-item.destructive { color: var(--overdue); }
-    .ctx-item.destructive:hover { background: var(--overdue-bg); }
     .ctx-sep { height: 1px; background: var(--border); margin: 4px 0; }
     .ctx-icon { font-size: 13px; width: 16px; text-align: center; }
 
-    /* ── Loading / error / empty states ────────────────────────── */
+    /* ── Modal ──────────────────────────────────────────────────── */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; z-index: 1100;
+    }
+    .modal-backdrop.visible { display: flex; }
+    .modal {
+      background: var(--bg-surface); border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg); width: 420px; max-width: 92vw;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.6); overflow: hidden;
+    }
+    .modal-header {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-title { font-size: 14px; font-weight: 600; }
+    .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-footer {
+      padding: 12px 16px; border-top: 1px solid var(--border);
+      display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+    .field input, .field textarea {
+      background: var(--bg); border: 1px solid var(--border-light);
+      border-radius: var(--radius); padding: 7px 10px; font-size: 13px; color: var(--text-primary);
+    }
+    .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+    .quick-dates { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* ── Toast & States ─────────────────────────────────────────── */
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 1200;
+      padding: 9px 14px; border-radius: var(--radius);
+      background: var(--bg-raised); border: 1px solid var(--accent);
+      color: var(--text-primary); font-family: var(--font-mono); font-size: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 0.18s, transform 0.18s;
+    }
+    .toast.visible { opacity: 1; transform: translateY(0); }
+    .toast.error { border-color: var(--overdue); color: #f6b3b3; }
+
     .state-message {
       display: flex; flex-direction: column; align-items: center;
-      justify-content: center; padding: 60px 20px; gap: 12px;
+      justify-content: center; padding: 56px 20px; gap: 12px;
       color: var(--text-muted);
     }
-    .state-icon { font-size: 32px; opacity: 0.4; }
-    .state-text { font-size: 13px; font-family: var(--font-mono); }
-    .state-text.error { color: var(--overdue); opacity: 0.8; }
+    .state-icon { font-size: 30px; opacity: 0.45; }
+    .state-text { font-size: 13px; font-family: var(--font-mono); text-align: center; }
+    .state-text.error { color: var(--overdue); }
 
-    /* ── Scrollbar ──────────────────────────────────────────────── */
     ::-webkit-scrollbar { width: 6px; }
     ::-webkit-scrollbar-track { background: var(--bg); }
     ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 3px; }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   </style>
 </head>
 
 <body>
 <div class="shell">
-
   <header class="topbar">
     <div class="topbar-logo">KEEPER <span>/ docket</span></div>
     <div class="topbar-sep"></div>
-    <div class="topbar-context">my attention</div>
+    <div class="topbar-context">what's new · daily start</div>
     <div class="topbar-right">
       <span class="topbar-user" id="topbar-user">—</span>
       <div class="topbar-avatar" id="topbar-avatar">—</div>
@@ -261,7 +446,8 @@
   <nav class="sidebar">
     <div class="nav-section">Workspace</div>
     <a class="nav-item active" href="/app/attention">
-      <span class="nav-icon">⊙</span>My Attention
+      <span class="nav-icon">⊙</span>What's New
+      <span class="nav-badge accent" id="nav-new-badge" style="display:none">0</span>
       <span class="nav-badge" id="nav-overdue-badge" style="display:none">0</span>
     </a>
     <a class="nav-item" href="/app/series">
@@ -270,11 +456,7 @@
     </a>
     <a class="nav-item" href="/app/review">
       <span class="nav-icon">✓</span>Review Proposals
-    </a>
-    <div class="nav-section">Quick Access</div>
-    <a class="nav-item" href="/app/attention">
-      <span class="nav-icon">◈</span>All My Items
-      <span class="nav-badge warn" id="nav-open-badge" style="display:none">0</span>
+      <span class="nav-badge warn" id="nav-proposals-badge" style="display:none">0</span>
     </a>
     <div class="nav-section">Actions</div>
     <a class="nav-item" href="/app/series">
@@ -282,44 +464,53 @@
     </a>
     <div class="sidebar-footer">
       <div class="sidebar-footer-text" id="sidebar-status">
-        keeper v0.1.0<br>connecting…
+        keeper v0.2.0<br>connecting…
       </div>
     </div>
   </nav>
 
   <main class="main" id="main">
-
     <div class="page-header">
-      <h1 class="page-title">My Attention</h1>
+      <h1 class="page-title">What's New</h1>
       <span class="page-subtitle" id="page-clock"></span>
+      <span class="last-checked-pill" id="last-checked-pill">First check</span>
       <div class="page-actions">
-        <button class="btn btn-ghost" onclick="loadItems()">↻ Refresh</button>
+        <button class="btn btn-accent" id="btn-ack" onclick="markCaughtUp()">✓ Mark caught up</button>
+        <button class="btn btn-ghost" onclick="loadBriefing()">↻ Refresh</button>
       </div>
     </div>
 
     <!-- Summary strip -->
     <div class="summary-strip">
-      <div class="summary-card alert" id="card-overdue">
+      <div class="summary-card" id="card-new">
+        <span class="summary-value" id="count-new">—</span>
+        <span class="summary-label">New since check</span>
+      </div>
+      <div class="summary-card" id="card-overdue">
         <span class="summary-value" id="count-overdue">—</span>
         <span class="summary-label">Overdue</span>
       </div>
-      <div class="summary-card warn" id="card-due-soon">
+      <div class="summary-card" id="card-due-soon">
         <span class="summary-value" id="count-due-soon">—</span>
-        <span class="summary-label">Due this week</span>
+        <span class="summary-label">Due soon (7d)</span>
       </div>
-      <div class="summary-card">
-        <span class="summary-value" id="count-open">—</span>
-        <span class="summary-label">Open items</span>
+      <div class="summary-card clickable" id="card-proposals" onclick="window.location.href='/app/review'">
+        <span class="summary-value" id="count-proposals">—</span>
+        <span class="summary-label">Pending reviews</span>
       </div>
-      <div class="summary-card">
-        <span class="summary-value" id="count-series">—</span>
-        <span class="summary-label">Active series</span>
+      <div class="summary-card" id="card-reminders">
+        <span class="summary-value" id="count-reminders">—</span>
+        <span class="summary-label">Reminders due</span>
       </div>
     </div>
 
-    <!-- Item list — rendered by JS -->
-    <div id="item-list"></div>
-
+    <!-- Dynamic briefing sections -->
+    <div id="briefing-root">
+      <div class="state-message">
+        <span class="state-icon">⟳</span>
+        <span class="state-text">Loading your daily briefing…</span>
+      </div>
+    </div>
   </main>
 </div>
 
@@ -329,31 +520,83 @@
   <div class="ctx-item" onclick="ctxAction('done')"><span class="ctx-icon">✓</span> Mark done</div>
   <div class="ctx-item" onclick="ctxAction('defer')"><span class="ctx-icon">→</span> Defer</div>
   <div class="ctx-item" onclick="ctxAction('note')"><span class="ctx-icon">✎</span> Add note</div>
+  <div class="ctx-item" onclick="ctxAction('remind')"><span class="ctx-icon">🔔</span> Set reminder</div>
   <div class="ctx-sep"></div>
   <div class="ctx-section">Navigate</div>
   <div class="ctx-item" onclick="ctxAction('open')"><span class="ctx-icon">⊞</span> Open item</div>
   <div class="ctx-item" onclick="ctxAction('meeting')"><span class="ctx-icon">◫</span> Go to meeting</div>
-  <div class="ctx-sep"></div>
-  <div class="ctx-item destructive" onclick="ctxAction('abandon')"><span class="ctx-icon">✕</span> Abandon</div>
 </div>
 
-<script>
-  // ── Config ─────────────────────────────────────────────────────
-  const API      = '/api';
-  const USER_ID  = '00000000-0000-0000-0000-000000000001';
-  const TODAY    = new Date();
-  TODAY.setHours(0, 0, 0, 0);
+<!-- Personal Self-Reminder Modal -->
+<div class="modal-backdrop" id="reminder-modal" onclick="if(event.target===this)closeReminderModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">🔔 Personal reminder</span>
+      <button class="btn btn-ghost" style="padding:2px 8px" onclick="closeReminderModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:var(--text-secondary)" id="rem-modal-item-title"></div>
+      <div class="field">
+        <label>Remind me on (YYYY-MM-DD)</label>
+        <input type="date" id="rem-modal-date">
+        <div class="quick-dates">
+          <button class="item-action-btn" type="button" onclick="setQuickRemindDate(0)">Today</button>
+          <button class="item-action-btn" type="button" onclick="setQuickRemindDate(1)">Tomorrow</button>
+          <button class="item-action-btn" type="button" onclick="setQuickRemindDate(3)">+3 days</button>
+          <button class="item-action-btn" type="button" onclick="setQuickRemindDate(7)">+1 week</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Personal note (optional — only visible to you)</label>
+        <input type="text" id="rem-modal-note" placeholder="e.g., Check if proofs arrived before client call">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="rem-modal-clear" style="margin-right:auto;display:none" onclick="clearModalReminder()">Clear reminder</button>
+      <button class="btn btn-ghost" onclick="closeReminderModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveModalReminder()">Save reminder</button>
+    </div>
+  </div>
+</div>
 
-  // ── State ──────────────────────────────────────────────────────
-  let allItems   = [];
-  let activeItem = null;
+<!-- Add Note Modal -->
+<div class="modal-backdrop" id="note-modal" onclick="if(event.target===this)closeNoteModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">✎ Add note</span>
+      <button class="btn btn-ghost" style="padding:2px 8px" onclick="closeNoteModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="font-size:12px;color:var(--text-secondary)" id="note-modal-item-title"></div>
+      <div class="field">
+        <label>Note text (appended to Docket audit log)</label>
+        <textarea id="note-modal-text" rows="3" placeholder="Status update, blocker, or context…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeNoteModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveModalNote()">Add note</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/static/keeper-user.js"></script>
+<script>
+  const API    = '/api';
+  const KEEPER = '/keeper';
+
+  let briefing = null;
+  let itemLookup = {}; // id -> item metadata for modals
 
   // ── Boot ───────────────────────────────────────────────────────
   updateClock();
   setInterval(updateClock, 60000);
-  loadUser();
-  loadItems();
-  loadSeriesCount();
+  KeeperUser.initTopbar().then(() => {
+    loadSeriesCount();
+    loadBriefing();
+  });
 
   // ── Clock ──────────────────────────────────────────────────────
   function updateClock() {
@@ -366,306 +609,695 @@
       `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()} · ${h}:${m}`;
   }
 
-  // ── Load current user ──────────────────────────────────────────
-  async function loadUser() {
-    try {
-      const r = await fetch(`${API}/users/${USER_ID}`);
-      if (!r.ok) return;
-      const u = await r.json();
-      const initials = u.displayName
-        .split(' ')
-        .map(w => w[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2);
-      document.getElementById('topbar-user').textContent = u.displayName;
-      document.getElementById('topbar-avatar').textContent = initials;
-      document.getElementById('sidebar-status').innerHTML =
-        `keeper v0.1.0<br>docket api · connected`;
-    } catch {
-      document.getElementById('sidebar-status').innerHTML =
-        `keeper v0.1.0<br><span style="color:var(--overdue)">docket api · error</span>`;
-    }
-  }
-
-  // ── Load series count for sidebar badge ───────────────────────
   async function loadSeriesCount() {
     try {
       const r = await fetch(`${API}/series`);
       if (!r.ok) return;
       const series = await r.json();
       document.getElementById('nav-series-badge').textContent = series.length;
-      document.getElementById('count-series').textContent = series.length;
-    } catch { /* silent */ }
+    } catch {}
   }
 
-  // ── Load open items ────────────────────────────────────────────
-  async function loadItems() {
-    const list = document.getElementById('item-list');
-    list.innerHTML = `
-      <div class="state-message">
-        <span class="state-icon">⟳</span>
-        <span class="state-text">Loading…</span>
-      </div>`;
-
+  // ── Load deterministic briefing ────────────────────────────────
+  async function loadBriefing() {
+    const root = document.getElementById('briefing-root');
     try {
-      const r = await fetch(`${API}/users/${USER_ID}/open-items`);
-      if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-      allItems = await r.json();
-      renderItems();
-    } catch (e) {
-      list.innerHTML = `
+      const r = await fetch(`${KEEPER}/whats-new`);
+      if (!r.ok) {
+        const txt = await r.text();
+        throw new Error(`${r.status} ${txt}`);
+      }
+      briefing = await r.json();
+      rebuildItemLookup();
+      renderBriefing();
+    } catch (err) {
+      root.innerHTML = `
         <div class="state-message">
           <span class="state-icon">⚠</span>
-          <span class="state-text error">Could not load items: ${e.message}</span>
+          <span class="state-text error">Could not load What's New briefing: ${esc(err.message)}</span>
+          <span class="state-text">Ensure both Docket (:57526) and Keeper (:3000) are running.</span>
         </div>`;
     }
   }
 
-  // ── Classify item urgency ──────────────────────────────────────
-  // Parse YYYY-MM-DD without timezone conversion
-  function parseDate(str) {
-    const [y, m, d] = str.split('-').map(Number);
-    const dt = new Date(y, m - 1, d);
-    dt.setHours(0, 0, 0, 0);
-    return dt;
+  function rebuildItemLookup() {
+    itemLookup = {};
+    if (!briefing) return;
+    for (const group of Object.values(briefing.myItems || {})) {
+      for (const it of group) {
+        itemLookup[it.id] = {
+          id: it.id,
+          title: it.title,
+          minutesId: it.minutesId,
+          activeReminder: it.activeReminder,
+        };
+      }
+    }
+    for (const w of briefing.watching || []) {
+      if (!itemLookup[w.actionItemId]) {
+        itemLookup[w.actionItemId] = {
+          id: w.actionItemId,
+          title: w.title,
+          minutesId: w.minutesId,
+          activeReminder: w.activeReminder,
+        };
+      }
+    }
   }
 
-  function classify(item) {
-    if (!item.dueDate) return 'no-date';
-    const due  = parseDate(item.dueDate);
-    const diff = Math.floor((due - TODAY) / 86400000);
-    if (diff <= 0) return 'overdue';
-    if (diff <= 7) return 'due-soon';
-    return 'on-track';
+  // ── Render full briefing ───────────────────────────────────────
+  function renderBriefing() {
+    const s = briefing.summary;
+    const dueSoonTotal = s.dueTodayCount + s.dueThisWeekCount;
+
+    // Header last-checked pill
+    const pill = document.getElementById('last-checked-pill');
+    pill.textContent = briefing.lastCheckedAt
+      ? `Last checked ${fmtRelativeTime(briefing.lastCheckedAt)}`
+      : 'First check (last 7d)';
+
+    // Summary cards
+    document.getElementById('count-new').textContent       = s.newCount;
+    document.getElementById('count-overdue').textContent   = s.overdueCount;
+    document.getElementById('count-due-soon').textContent  = dueSoonTotal;
+    document.getElementById('count-proposals').textContent = s.pendingProposalCount;
+    document.getElementById('count-reminders').textContent = s.dueReminderCount;
+
+    document.getElementById('card-new').className       = `summary-card${s.newCount > 0 ? ' info' : ''}`;
+    document.getElementById('card-overdue').className   = `summary-card${s.overdueCount > 0 ? ' alert' : ''}`;
+    document.getElementById('card-due-soon').className  = `summary-card${dueSoonTotal > 0 ? ' warn' : ''}`;
+    document.getElementById('card-proposals').className = `summary-card clickable${s.pendingProposalCount > 0 ? ' warn' : ''}`;
+    document.getElementById('card-reminders').className = `summary-card${s.dueReminderCount > 0 ? ' carry' : ''}`;
+
+    // Nav badges
+    const nb = document.getElementById('nav-new-badge');
+    const ob = document.getElementById('nav-overdue-badge');
+    const pb = document.getElementById('nav-proposals-badge');
+    if (s.overdueCount > 0) {
+      ob.textContent = s.overdueCount; ob.style.display = '';
+      nb.style.display = 'none';
+    } else if (s.newCount > 0) {
+      nb.textContent = s.newCount; nb.style.display = '';
+      ob.style.display = 'none';
+    } else {
+      nb.style.display = 'none'; ob.style.display = 'none';
+    }
+    if (s.pendingProposalCount > 0) {
+      pb.textContent = s.pendingProposalCount; pb.style.display = '';
+    } else {
+      pb.style.display = 'none';
+    }
+
+    const parts = [];
+    parts.push(renderWhatsNewSection());
+    const remHtml = renderRemindersSection();
+    if (remHtml) parts.push(remHtml);
+    const propHtml = renderProposalsSection();
+    if (propHtml) parts.push(propHtml);
+    parts.push(renderCommitmentsSection());
+    parts.push(renderWatchingSection());
+
+    document.getElementById('briefing-root').innerHTML =
+      `<div style="display:flex;flex-direction:column;gap:22px">${parts.join('')}</div>`;
   }
 
-  function formatDue(item, urgency) {
-    if (!item.dueDate) return 'no date';
-    const due  = parseDate(item.dueDate);
-    const diff = Math.floor((due - TODAY) / 86400000);
-    if (diff === 0)  return 'due today';
-    if (diff === 1)  return 'tomorrow';
-    if (diff === -1) return 'yesterday · overdue';
-    if (diff < 0)   return `${Math.abs(diff)} days ago · overdue`;
-    if (diff <= 7)  return `in ${diff} days`;
-    const months = ['Jan','Feb','Mar','Apr','May','Jun',
-                    'Jul','Aug','Sep','Oct','Nov','Dec'];
-    return `${months[due.getMonth()]} ${due.getDate()}`;
-  }
+  // ── Section 1: New Since Last Check ────────────────────────────
+  function renderWhatsNewSection() {
+    const events = briefing.whatsNew || [];
+    if (events.length === 0) {
+      const since = briefing.lastCheckedAt ? ` since ${fmtRelativeTime(briefing.lastCheckedAt)}` : '';
+      return `<div class="caught-up-strip">✓ All caught up${esc(since)} — no new assignments, notes, or proposals.</div>`;
+    }
 
-  // ── Priority label ─────────────────────────────────────────────
-  function priorityLabel(p) {
-    return { 4:'CRIT', 3:'HIGH', 2:'MED', 1:'LOW' }[p] || 'MED';
-  }
-
-  // ── Render ─────────────────────────────────────────────────────
-  function renderItems() {
-    const groups = {
-      overdue:  allItems.filter(i => classify(i) === 'overdue'),
-      'due-soon': allItems.filter(i => classify(i) === 'due-soon'),
-      'on-track': allItems.filter(i => classify(i) === 'on-track'),
-      'no-date':  allItems.filter(i => classify(i) === 'no-date'),
+    const metaByKind = {
+      assigned_in_absentia:  { icon: '⚑', label: 'In absentia',   chip: 'chip-absentia' },
+      new_assignment:        { icon: '✦', label: 'New',           chip: 'chip-new' },
+      carried_forward:       { icon: '↩', label: 'Carried',       chip: 'chip-carried' },
+      new_note:              { icon: '✎', label: 'Note',          chip: 'chip-new' },
+      watched_status_change: { icon: '★', label: 'Watch update',  chip: 'chip-ok' },
+      pending_proposal:      { icon: '◈', label: 'Review needed', chip: 'chip-warn' },
     };
 
-    const overdue  = groups.overdue.length;
-    const dueSoon  = groups['due-soon'].length;
-    const total    = allItems.length;
+    const rows = events.map(ev => {
+      const m = metaByKind[ev.kind] || { icon: '•', label: ev.kind, chip: '' };
+      const target = ev.proposalId
+        ? `/app/review?id=${encodeURIComponent(ev.proposalId)}`
+        : ev.actionItemId
+          ? `/app/item?id=${encodeURIComponent(ev.actionItemId)}`
+          : '/app/series';
 
-    // Update summary cards
-    document.getElementById('count-overdue').textContent  = overdue;
-    document.getElementById('count-due-soon').textContent = dueSoon;
-    document.getElementById('count-open').textContent     = total;
+      return `
+        <div class="delta-row kind-${esc(ev.kind)}" onclick="window.location.href='${target}'">
+          <span class="delta-icon">${m.icon}</span>
+          <div class="delta-body">
+            <div class="delta-top">
+              <span class="chip ${m.chip}">${m.label}</span>
+              <span class="delta-summary">${esc(ev.summary)}</span>
+            </div>
+            ${ev.detail ? `<div class="delta-detail">${esc(ev.detail)}</div>` : ''}
+          </div>
+          <span class="delta-time">${fmtRelativeTime(ev.timestamp)}</span>
+        </div>`;
+    }).join('');
 
-    // Update nav badges
-    const overdueB = document.getElementById('nav-overdue-badge');
-    if (overdue > 0) {
-      overdueB.textContent = overdue;
-      overdueB.style.display = '';
-    } else {
-      overdueB.style.display = 'none';
-    }
-    const openB = document.getElementById('nav-open-badge');
-    if (total > 0) {
-      openB.textContent = total;
-      openB.style.display = '';
-    } else {
-      openB.style.display = 'none';
-    }
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title">New Since Last Check</span>
+          <span class="section-count">${events.length}</span>
+          <div class="section-head-right">
+            <button class="item-action-btn" onclick="markCaughtUp()">✓ Mark caught up</button>
+          </div>
+        </div>
+        <div class="section-body">${rows}</div>
+      </section>`;
+  }
 
-    // Remove alert/warn classes if counts are zero
-    document.getElementById('card-overdue').className =
-      `summary-card${overdue > 0 ? ' alert' : ''}`;
-    document.getElementById('card-due-soon').className =
-      `summary-card${dueSoon > 0 ? ' warn' : ''}`;
+  // ── Section 2: Personal Self-Reminders ─────────────────────────
+  function renderRemindersSection() {
+    const dueNow = briefing.reminders?.dueNow || [];
+    const upcoming = briefing.reminders?.upcoming || [];
+    if (dueNow.length === 0 && upcoming.length === 0) return '';
+
+    const renderRow = (r, isDue) => `
+      <div class="rem-row ${isDue ? 'due-now' : ''}">
+        <span>🔔</span>
+        <div class="item-body">
+          <div class="rem-title" onclick="window.location.href='/app/item?id=${encodeURIComponent(r.actionItemId)}'">
+            ${esc(r.itemTitle || 'Action item')}
+          </div>
+          <div class="item-meta">
+            ${r.note ? `<span class="rem-note">${esc(r.note)}</span>` : ''}
+            ${r.seriesName ? `<span class="item-series">${esc(r.seriesName)}</span>` : ''}
+            ${r.ownerName ? `<span class="meta-sep">·</span><span class="item-topic">${esc(r.ownerName)}</span>` : ''}
+          </div>
+        </div>
+        <span class="rem-date">${isDue ? 'due ' : ''}${fmtLocalDate(r.remindOn)}</span>
+        <div class="rem-actions">
+          <button class="item-action-btn" onclick="snoozeReminder('${r.actionItemId}', 1, ${escAttr(r.note || '')})">+1d</button>
+          <button class="item-action-btn" onclick="snoozeReminder('${r.actionItemId}', 3, ${escAttr(r.note || '')})">+3d</button>
+          <button class="item-action-btn done" onclick="dismissReminder('${r.id}')">✓ dismiss</button>
+        </div>
+      </div>`;
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title">My Personal Reminders</span>
+          <span class="section-count">${dueNow.length} due · ${upcoming.length} upcoming</span>
+        </div>
+        <div class="section-body">
+          ${dueNow.map(r => renderRow(r, true)).join('')}
+          ${upcoming.map(r => renderRow(r, false)).join('')}
+        </div>
+      </section>`;
+  }
+
+  // ── Section 3: Pending Proposals ───────────────────────────────
+  function renderProposalsSection() {
+    const props = briefing.pendingProposals || [];
+    if (props.length === 0) return '';
+
+    const rows = props.map(p => `
+      <div class="prop-row">
+        <div>
+          <div class="prop-title">
+            ${p.isNew ? '<span class="chip chip-new" style="margin-right:6px">NEW</span>' : ''}
+            ${esc(p.meetingName)}
+          </div>
+          <div class="prop-meta">
+            <span>${esc(p.meetingDate || 'date pending')}</span>
+            <span>·</span>
+            <span>via ${esc(p.sourceChannel || 'web')}</span>
+            <span>·</span>
+            <span>${p.itemCount} item${p.itemCount === 1 ? '' : 's'}</span>
+            ${p.unresolvedOwnerCount > 0
+              ? `<span class="chip chip-warn">⚠ ${p.unresolvedOwnerCount} unresolved owner${p.unresolvedOwnerCount === 1 ? '' : 's'}</span>`
+              : ''}
+          </div>
+        </div>
+        <span class="delta-time">${fmtRelativeTime(p.createdAt)}</span>
+        <a class="btn btn-accent" href="/app/review?id=${encodeURIComponent(p.id)}">Review →</a>
+      </div>`).join('');
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title">Pending Proposals Awaiting Review</span>
+          <span class="section-count">${props.length}</span>
+        </div>
+        <div class="section-body">${rows}</div>
+      </section>`;
+  }
+
+  // ── Section 4: My Commitments ──────────────────────────────────
+  function renderCommitmentsSection() {
+    const m = briefing.myItems || {};
+    const total = briefing.summary.openCount;
 
     if (total === 0) {
-      document.getElementById('item-list').innerHTML = `
-        <div class="state-message">
-          <span class="state-icon">✓</span>
-          <span class="state-text">Nothing needs your attention right now.</span>
-        </div>`;
-      return;
+      return `
+        <section class="section-card">
+          <div class="section-head">
+            <span class="section-title">My Commitments</span>
+            <span class="section-count">0 open</span>
+          </div>
+          <div class="empty-inline">✓ You have no open commitments assigned to ${esc(briefing.user.displayName)}.</div>
+        </section>`;
     }
 
     const groupDefs = [
-      { key: 'overdue',   label: 'Overdue',       cls: 'overdue' },
-      { key: 'due-soon',  label: 'Due this week',  cls: 'due-soon' },
-      { key: 'on-track',  label: 'On track',       cls: 'on-track' },
-      { key: 'no-date',   label: 'No due date',    cls: 'no-date' },
+      { key: 'overdue',     label: 'Overdue' },
+      { key: 'dueToday',    label: 'Due today' },
+      { key: 'dueThisWeek', label: 'Due this week' },
+      { key: 'onTrack',     label: 'On track' },
+      { key: 'noDate',      label: 'No due date' },
     ];
 
-    let html = '';
+    let groupsHtml = '';
     let delay = 0;
 
     for (const def of groupDefs) {
-      const items = groups[def.key];
+      const items = m[def.key] || [];
       if (items.length === 0) continue;
 
-      html += `
+      groupsHtml += `
         <div class="item-group">
           <div class="group-header">
-            <span class="group-label ${def.cls}">${def.label}</span>
+            <span class="group-label ${def.key}">${def.label}</span>
             <span class="group-count">${items.length} item${items.length !== 1 ? 's' : ''}</span>
           </div>`;
 
       for (const item of items) {
-        const urgency  = def.key;
-        const dueText  = formatDue(item, urgency);
-        const priLabel = priorityLabel(item.priority);
-        const absentiaChip = item.assignedInAbsentia
-          ? `<span class="item-absentia">in absentia</span>` : '';
+        const pri = KeeperUser.priorityMeta(item.priority);
+        const dueText = formatDue(item.dueDate, briefing.today);
+        const chips = [];
+        if (item.isNew)              chips.push('<span class="chip chip-new">NEW</span>');
+        if (item.assignedInAbsentia) chips.push('<span class="chip chip-absentia">in absentia</span>');
+        if (item.isCarriedForward)   chips.push('<span class="chip chip-carried">carried</span>');
+        if (item.activeReminder)     chips.push(`<span class="chip chip-reminder">🔔 ${fmtLocalDate(item.activeReminder.remindOn)}</span>`);
 
-        html += `
-          <div class="item-row ${urgency}"
+        const noteLine = item.latestNote
+          ? `<div class="item-note-preview">↳ ${esc(item.latestNote.authorName)}: "${esc(item.latestNote.text)}"</div>`
+          : '';
+
+        groupsHtml += `
+          <div class="item-row ${def.key}"
                style="animation-delay:${delay * 0.02}s"
-               onclick="openItem('${item.id}','${item.minutesId}')"
-               oncontextmenu="showContext(event,'${item.id}','${item.minutesId}')">
-            <span class="item-indicator ${urgency}"></span>
+               onclick="window.location.href='/app/item?id=${encodeURIComponent(item.id)}'"
+               oncontextmenu="showContext(event,'${item.id}','${item.minutesId || ''}')">
+            <span class="item-indicator ${def.key}"></span>
             <div class="item-body">
-              <span class="item-title">${escHtml(item.title)}</span>
-              <div class="item-meta">
-                <span class="item-series">${escHtml(item.seriesName)}</span>
-                <span class="meta-sep">·</span>
-                <span class="item-topic">${escHtml(item.topicTitle)}</span>
-                ${absentiaChip ? `<span class="meta-sep">·</span>${absentiaChip}` : ''}
+              <div class="item-title-line">
+                <span class="item-title">${esc(item.title)}</span>
+                ${chips.join('')}
               </div>
+              <div class="item-meta">
+                <span class="item-series">${esc(item.seriesName || '')}</span>
+                <span class="meta-sep">·</span>
+                <span class="item-topic">${esc(item.topicTitle || '')}</span>
+              </div>
+              ${noteLine}
             </div>
-            <span class="item-priority priority-${item.priority}">${priLabel}</span>
-            <span class="item-due ${urgency}">${dueText}</span>
+            <span class="item-priority ${pri.cls}" title="${pri.label}">${pri.code}</span>
+            <span class="item-due ${def.key}">${dueText}</span>
             <div class="item-actions">
-              <button class="item-action-btn done"
-                      onclick="markDone(event,'${item.id}')">✓ done</button>
-              <button class="item-action-btn"
-                      onclick="defer(event,'${item.id}')">defer</button>
+              <button class="item-action-btn done" onclick="markDone(event,'${item.id}')">✓ done</button>
+              <button class="item-action-btn" onclick="deferItem(event,'${item.id}')">defer</button>
+              <button class="item-action-btn" onclick="openNoteModal(event,'${item.id}')">✎</button>
+              <button class="item-action-btn" onclick="openReminderModal(event,'${item.id}')" title="Set personal reminder">🔔</button>
             </div>
           </div>`;
         delay++;
       }
 
-      html += `</div>`;
+      groupsHtml += '</div>';
     }
 
-    document.getElementById('item-list').innerHTML = html;
+    return `
+      <div class="commitments-wrap">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="section-title">My Commitments</span>
+          <span class="section-count">${total} open</span>
+          ${briefing.summary.inAbsentiaCount > 0
+            ? `<span class="chip chip-absentia">${briefing.summary.inAbsentiaCount} assigned in absentia</span>`
+            : ''}
+        </div>
+        ${groupsHtml}
+      </div>`;
+  }
+
+  // ── Section 5: Following Up On (Watched Items) ─────────────────
+  function renderWatchingSection() {
+    const list = briefing.watching || [];
+    if (list.length === 0) {
+      return `
+        <section class="section-card">
+          <div class="section-head">
+            <span class="section-title">Following Up On (Watching)</span>
+            <span class="section-count">0</span>
+          </div>
+          <div class="empty-inline">
+            ☆ Not watching any items yet. Click <strong>Watch</strong> on any commitment in a Meeting or Item view to track someone else's progress here without cluttering your own list.
+          </div>
+        </section>`;
+    }
+
+    const rows = list.map(w => {
+      const stCls = `st-${(w.status || 'unknown').toLowerCase()}`;
+      const dueText = formatDue(w.dueDate, briefing.today);
+      const chips = [];
+      if (w.hasUpdate) chips.push('<span class="chip chip-ok">UPDATED</span>');
+      if (w.activeReminder) chips.push(`<span class="chip chip-reminder">🔔 ${fmtLocalDate(w.activeReminder.remindOn)}</span>`);
+
+      const noteHtml = w.watchNote
+        ? `<div class="item-note-preview">Why I'm watching: ${esc(w.watchNote)}</div>`
+        : '';
+      const latestHtml = w.latestNote
+        ? `<div class="item-note-preview">↳ ${esc(w.latestNote.authorName)}: "${esc(w.latestNote.text)}"</div>`
+        : '';
+
+      return `
+        <div class="watch-row ${w.hasUpdate ? 'has-update' : ''}"
+             onclick="window.location.href='/app/item?id=${encodeURIComponent(w.actionItemId)}'">
+          <div class="item-body">
+            <div class="item-title-line">
+              <span class="item-title">${esc(w.title)}</span>
+              ${chips.join('')}
+            </div>
+            <div class="item-meta">
+              <span class="item-topic">owner: <strong>${esc(w.ownerName)}</strong></span>
+              ${w.seriesName ? `<span class="meta-sep">·</span><span class="item-series">${esc(w.seriesName)}</span>` : ''}
+              ${w.topicTitle ? `<span class="meta-sep">·</span><span class="item-topic">${esc(w.topicTitle)}</span>` : ''}
+            </div>
+            ${noteHtml}
+            ${latestHtml}
+          </div>
+          <span class="status-pill ${stCls}">${esc(w.status)}</span>
+          <span class="item-due ${w.urgency || 'noDate'}">${dueText}</span>
+          <div class="item-actions">
+            <button class="item-action-btn" onclick="openReminderModal(event,'${w.actionItemId}')" title="Set personal reminder">🔔</button>
+            <button class="item-action-btn unwatch" onclick="unwatchItem(event,'${w.actionItemId}')">★ unwatch</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <section class="section-card">
+        <div class="section-head">
+          <span class="section-title">Following Up On (Watching)</span>
+          <span class="section-count">${list.length}</span>
+        </div>
+        <div class="section-body">${rows}</div>
+      </section>`;
   }
 
   // ── Actions ────────────────────────────────────────────────────
+  async function markCaughtUp() {
+    const btn = document.getElementById('btn-ack');
+    btn.disabled = true;
+    try {
+      const r = await fetch(`${KEEPER}/whats-new/ack`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      toast('Marked caught up');
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not mark caught up: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   async function markDone(e, itemId) {
-    e.preventDefault(); e.stopPropagation();
+    if (e) { e.preventDefault(); e.stopPropagation(); }
     try {
       const r = await fetch(`${API}/action-items/${itemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'done' })
+        body: JSON.stringify({ status: 'done' }),
       });
       if (!r.ok) throw new Error(await r.text());
-
-      // Animate out then reload
-      const row = e.target.closest('.item-row');
-      if (row) {
-        row.style.transition = 'opacity 0.3s';
-        row.style.opacity = '0.2';
-        setTimeout(() => loadItems(), 320);
-      }
-    } catch(err) {
-      alert('Could not mark done: ' + err.message);
+      toast('Marked done');
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not mark done: ' + err.message, true);
     }
   }
 
-  async function defer(e, itemId) {
-    e.preventDefault(); e.stopPropagation();
+  async function deferItem(e, itemId) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
     try {
       const r = await fetch(`${API}/action-items/${itemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: 'deferred' })
+        body: JSON.stringify({ status: 'deferred' }),
       });
       if (!r.ok) throw new Error(await r.text());
-      loadItems();
-    } catch(err) {
-      alert('Could not defer: ' + err.message);
+      toast('Item deferred (topic promoted to Recurring if Adhoc)');
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not defer: ' + err.message, true);
     }
   }
 
-  function openItem(itemId, minutesId) {
-    window.location.href = `/app/item?id=${itemId}`;
+  async function unwatchItem(e, actionItemId) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    try {
+      const r = await fetch(`${KEEPER}/watches/${actionItemId}`, { method: 'DELETE' });
+      if (!r.ok && r.status !== 204) throw new Error(await r.text());
+      toast('Removed from Watching');
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not unwatch: ' + err.message, true);
+    }
   }
 
-  // ── Context menu ───────────────────────────────────────────────
-  let ctxItemId    = null;
+  async function dismissReminder(reminderId) {
+    try {
+      const r = await fetch(`${KEEPER}/reminders/${reminderId}`, { method: 'DELETE' });
+      if (!r.ok) throw new Error(await r.text());
+      toast('Reminder dismissed');
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not dismiss reminder: ' + err.message, true);
+    }
+  }
+
+  async function snoozeReminder(actionItemId, daysOffset, note) {
+    const target = offsetLocalDate(daysOffset);
+    try {
+      const r = await fetch(`${KEEPER}/reminders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actionItemId, remindOn: target, note: note || null }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      toast(`Snoozed reminder to ${target}`);
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not snooze reminder: ' + err.message, true);
+    }
+  }
+
+  // ── Reminder Modal ─────────────────────────────────────────────
+  let modalRemItemId = null;
+  let modalRemId = null;
+
+  function openReminderModal(e, itemId) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const ctx = itemLookup[itemId] || { id: itemId, title: 'Action item' };
+    modalRemItemId = itemId;
+    modalRemId = ctx.activeReminder ? ctx.activeReminder.id : null;
+    document.getElementById('rem-modal-item-title').textContent = ctx.title;
+    document.getElementById('rem-modal-date').value =
+      ctx.activeReminder ? ctx.activeReminder.remindOn : offsetLocalDate(1);
+    document.getElementById('rem-modal-note').value =
+      ctx.activeReminder?.note || '';
+    document.getElementById('rem-modal-clear').style.display = modalRemId ? '' : 'none';
+    document.getElementById('reminder-modal').classList.add('visible');
+    document.getElementById('rem-modal-date').focus();
+  }
+
+  function closeReminderModal() {
+    document.getElementById('reminder-modal').classList.remove('visible');
+    modalRemItemId = null;
+    modalRemId = null;
+  }
+
+  function setQuickRemindDate(days) {
+    document.getElementById('rem-modal-date').value = offsetLocalDate(days);
+  }
+
+  async function saveModalReminder() {
+    const remindOn = document.getElementById('rem-modal-date').value.trim();
+    const note = document.getElementById('rem-modal-note').value.trim();
+    if (!remindOn) { toast('Pick a reminder date', true); return; }
+    try {
+      const r = await fetch(`${KEEPER}/reminders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actionItemId: modalRemItemId, remindOn, note: note || null }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      closeReminderModal();
+      toast(`Reminder set for ${remindOn}`);
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not save reminder: ' + err.message, true);
+    }
+  }
+
+  async function clearModalReminder() {
+    if (!modalRemId) return;
+    const rid = modalRemId;
+    closeReminderModal();
+    await dismissReminder(rid);
+  }
+
+  // ── Note Modal ─────────────────────────────────────────────────
+  let modalNoteItemId = null;
+
+  function openNoteModal(e, itemId) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const ctx = itemLookup[itemId] || { id: itemId, title: 'Action item' };
+    modalNoteItemId = itemId;
+    document.getElementById('note-modal-item-title').textContent = ctx.title;
+    document.getElementById('note-modal-text').value = '';
+    document.getElementById('note-modal').classList.add('visible');
+    document.getElementById('note-modal-text').focus();
+  }
+
+  function closeNoteModal() {
+    document.getElementById('note-modal').classList.remove('visible');
+    modalNoteItemId = null;
+  }
+
+  async function saveModalNote() {
+    const text = document.getElementById('note-modal-text').value.trim();
+    if (!text) return;
+    try {
+      const r = await fetch(`${API}/action-items/${modalNoteItemId}/notes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      closeNoteModal();
+      toast('Note added');
+      await loadBriefing();
+    } catch (err) {
+      toast('Could not add note: ' + err.message, true);
+    }
+  }
+
+  // ── Context Menu ───────────────────────────────────────────────
+  let ctxItemId = null;
   let ctxMinutesId = null;
   const menu = document.getElementById('context-menu');
 
   function showContext(e, itemId, minutesId) {
     e.preventDefault(); e.stopPropagation();
-    ctxItemId    = itemId;
+    ctxItemId = itemId;
     ctxMinutesId = minutesId;
-    menu.style.left = Math.min(e.clientX, window.innerWidth  - 200) + 'px';
+    menu.style.left = Math.min(e.clientX, window.innerWidth  - 210) + 'px';
     menu.style.top  = Math.min(e.clientY, window.innerHeight - 260) + 'px';
     menu.classList.add('visible');
   }
 
   function ctxAction(action) {
     menu.classList.remove('visible');
-    switch(action) {
-      case 'done':    markDone({ preventDefault:()=>{}, stopPropagation:()=>{},
-                        target: { closest: () => null } }, ctxItemId); break;
-      case 'defer':   defer({ preventDefault:()=>{}, stopPropagation:()=>{} }, ctxItemId); break;
-      case 'open':    openItem(ctxItemId, ctxMinutesId); break;
-      case 'meeting': window.location.href = `/app/minutes?id=${ctxMinutesId}`; break;
-      case 'note':    addItemNote(ctxItemId); break;
-      case 'abandon':
-        alert('Per Docket domain rules, Abandoned is system-set only (when abandoning the parent Meeting or archiving the Series).');
-        break;
-    }
-  }
-
-  async function addItemNote(itemId) {
-    const text = prompt('Note text:');
-    if (!text || !text.trim()) return;
-    try {
-      const r = await fetch(`${API}/action-items/${itemId}/notes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text.trim() })
-      });
-      if (!r.ok) throw new Error(await r.text());
-      loadItems();
-    } catch (err) {
-      alert('Could not add note: ' + err.message);
+    switch (action) {
+      case 'done':    markDone(null, ctxItemId); break;
+      case 'defer':   deferItem(null, ctxItemId); break;
+      case 'note':    openNoteModal(null, ctxItemId); break;
+      case 'remind':  openReminderModal(null, ctxItemId); break;
+      case 'open':    window.location.href = `/app/item?id=${ctxItemId}`; break;
+      case 'meeting': if (ctxMinutesId) window.location.href = `/app/minutes?id=${ctxMinutesId}`; break;
     }
   }
 
   document.addEventListener('click', () => menu.classList.remove('visible'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.classList.remove('visible'); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      menu.classList.remove('visible');
+      closeReminderModal();
+      closeNoteModal();
+    }
+  });
 
-  // ── Utility ────────────────────────────────────────────────────
-  function escHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  // ── Date & Format Utilities (timezone-safe local parsing) ──────
+  function parseLocal(str) {
+    if (!str) return null;
+    const [y, m, d] = str.split('T')[0].split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setHours(0, 0, 0, 0);
+    return dt;
+  }
+
+  function offsetLocalDate(days) {
+    const dt = new Date();
+    dt.setHours(0, 0, 0, 0);
+    dt.setDate(dt.getDate() + days);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatDue(dueStr, todayStr) {
+    if (!dueStr) return 'no date';
+    const due = parseLocal(dueStr);
+    const today = todayStr ? parseLocal(todayStr) : (() => { const d = new Date(); d.setHours(0,0,0,0); return d; })();
+    const diff = Math.round((due - today) / 86400000);
+    if (diff === 0)  return 'due today';
+    if (diff === 1)  return 'tomorrow';
+    if (diff === -1) return 'yesterday · overdue';
+    if (diff < 0)    return `${Math.abs(diff)}d overdue`;
+    if (diff <= 7)   return `in ${diff}d`;
+    const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${M[due.getMonth()]} ${due.getDate()}`;
+  }
+
+  function fmtLocalDate(str) {
+    const d = parseLocal(str);
+    if (!d) return str || '';
+    const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${M[d.getMonth()]} ${d.getDate()}`;
+  }
+
+  function fmtRelativeTime(isoStr) {
+    if (!isoStr) return '';
+    const dt = new Date(isoStr);
+    if (isNaN(dt.getTime())) return isoStr;
+    const diffSec = Math.round((Date.now() - dt.getTime()) / 1000);
+    if (diffSec < 60) return 'just now';
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    if (diffSec < 86400 * 7) return `${Math.floor(diffSec / 86400)}d ago`;
+    const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return `${M[dt.getMonth()]} ${dt.getDate()}`;
+  }
+
+  let toastTimer = null;
+  function toast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `toast visible${isError ? ' error' : ''}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('visible'), 3000);
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function escAttr(str) {
+    return JSON.stringify(String(str ?? '')).replace(/"/g, '&quot;');
   }
 </script>
 </body>

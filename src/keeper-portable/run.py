@@ -9,6 +9,14 @@ Exposes:
   PATCH  /proposals/<proposal_id>
   POST   /proposals/<proposal_id>/commit
   POST   /proposals/<proposal_id>/discard
+  GET    /whats-new
+  POST   /whats-new/ack
+  GET    /watches
+  POST   /watches
+  DELETE /watches/<action_item_id>
+  GET    /reminders
+  POST   /reminders
+  DELETE /reminders/<reminder_id>
   POST   /slack/events   (enabled when SLACK_BOT_TOKEN & SLACK_SIGNING_SECRET are set)
 """
 from __future__ import annotations
@@ -25,10 +33,22 @@ load_dotenv()
 
 from flask import Flask, jsonify, request
 
+from keeper import briefing as briefing_mod
 from keeper import commit as commit_mod
 from keeper import docket, reconcile
 from keeper.app import create_slack_app, stage_transcript
+from keeper.docket import DEFAULT_STUB_USER_ID
 from keeper.staging import StagingStore
+
+
+def _resolve_acting_user_id() -> str:
+    hdr = (request.headers.get("X-Dev-User-Id") or "").strip()
+    if hdr:
+        return hdr
+    qp = (request.args.get("userId") or "").strip()
+    if qp:
+        return qp
+    return (os.environ.get("DOCKET_STUB_USER_ID") or DEFAULT_STUB_USER_ID).strip()
 
 
 def create_flask_app(
@@ -64,6 +84,8 @@ def create_flask_app(
             "slackEnabled": use_slack,
             "stagingDb": str(staging.db_path),
         })
+
+    # ── Staging Proposals (INT-001) ───────────────────────────────
 
     @flask_app.route("/proposals", methods=["GET"])
     def list_proposals():
@@ -173,6 +195,110 @@ def create_flask_app(
         if not updated:
             return jsonify({"title": "NOT_FOUND", "detail": f"Proposal {proposal_id} not found"}), 404
         return jsonify(updated)
+
+    # ── "What's New" Personal Briefing, Watches & Reminders (INT-002) ──
+
+    @flask_app.route("/whats-new", methods=["GET"])
+    def get_whats_new():
+        user_id = _resolve_acting_user_id()
+        today_param = request.args.get("today")
+        try:
+            payload = briefing_mod.build_briefing(
+                user_id,
+                store=staging,
+                docket_client=docket_client,
+                today=today_param,
+            )
+            return jsonify(payload)
+        except Exception as exc:
+            return jsonify({"title": "BRIEFING_FAILED", "detail": str(exc)}), 502
+
+    @flask_app.route("/whats-new/ack", methods=["POST"])
+    def ack_whats_new():
+        user_id = _resolve_acting_user_id()
+        body = request.get_json(silent=True) or {}
+        res = staging.ack_briefing(user_id, at=body.get("at"))
+        return jsonify(res)
+
+    @flask_app.route("/watches", methods=["GET"])
+    def list_watches():
+        user_id = _resolve_acting_user_id()
+        return jsonify(staging.list_watches(user_id))
+
+    @flask_app.route("/watches", methods=["POST"])
+    def create_watch():
+        user_id = _resolve_acting_user_id()
+        body = request.get_json(silent=True) or {}
+        action_item_id = (body.get("actionItemId") or "").strip()
+        if not action_item_id:
+            return jsonify({"title": "ARGUMENT_MISSING", "detail": "actionItemId is required"}), 400
+
+        last_known_status = body.get("lastKnownStatus")
+        if not last_known_status:
+            try:
+                live = docket_client.get_action_item(action_item_id, acting_user_id=user_id)
+                last_known_status = live.get("status")
+            except Exception:
+                last_known_status = None
+
+        try:
+            watch = staging.add_watch(
+                user_id,
+                action_item_id,
+                note=body.get("note"),
+                last_known_status=last_known_status,
+                series_id=body.get("seriesId"),
+                series_name=body.get("seriesName"),
+                minutes_id=body.get("minutesId"),
+                topic_title=body.get("topicTitle"),
+            )
+            return jsonify(watch), 201
+        except ValueError as exc:
+            return jsonify({"title": "INVALID_ARGUMENT", "detail": str(exc)}), 400
+
+    @flask_app.route("/watches/<action_item_id>", methods=["DELETE"])
+    def delete_watch(action_item_id: str):
+        user_id = _resolve_acting_user_id()
+        removed = staging.remove_watch(user_id, action_item_id)
+        if not removed:
+            return jsonify({"title": "NOT_FOUND", "detail": f"Watch for {action_item_id} not found"}), 404
+        return ("", 204)
+
+    @flask_app.route("/reminders", methods=["GET"])
+    def list_reminders():
+        user_id = _resolve_acting_user_id()
+        include_dismissed = request.args.get("includeDismissed", "").lower() == "true"
+        return jsonify(staging.list_reminders(user_id, include_dismissed=include_dismissed))
+
+    @flask_app.route("/reminders", methods=["POST"])
+    def create_reminder():
+        user_id = _resolve_acting_user_id()
+        body = request.get_json(silent=True) or {}
+        action_item_id = (body.get("actionItemId") or "").strip()
+        remind_on = (body.get("remindOn") or "").strip()
+        if not action_item_id or not remind_on:
+            return jsonify({
+                "title": "ARGUMENT_MISSING",
+                "detail": "actionItemId and remindOn (YYYY-MM-DD) are required",
+            }), 400
+        try:
+            rem = staging.upsert_reminder(
+                user_id,
+                action_item_id,
+                remind_on,
+                note=body.get("note"),
+            )
+            return jsonify(rem), 201
+        except ValueError as exc:
+            return jsonify({"title": "INVALID_ARGUMENT", "detail": str(exc)}), 400
+
+    @flask_app.route("/reminders/<reminder_id>", methods=["DELETE"])
+    def delete_reminder(reminder_id: str):
+        user_id = _resolve_acting_user_id()
+        dismissed = staging.dismiss_reminder(user_id, reminder_id)
+        if not dismissed:
+            return jsonify({"title": "NOT_FOUND", "detail": f"Reminder {reminder_id} not found"}), 404
+        return jsonify(dismissed)
 
     return flask_app
 

@@ -28,11 +28,16 @@ def _client() -> httpx.Client:
 
 def proxy_keeper_request(path: str) -> Response:
     body = request.get_data() or None
+    fwd_headers = {}
+    dev_user = request.headers.get("X-Dev-User-Id")
+    if dev_user:
+        fwd_headers["X-Dev-User-Id"] = dev_user
     try:
         with _client() as c:
             upstream = c.request(
                 method=request.method,
                 url=path,
+                headers=fwd_headers or None,
                 content=body,
                 params=request.args,
             )

@@ -36,6 +36,7 @@ else
 // ---------------------------------------------------------------------------
 // Authentication — stub for v1, swap for JWT in production
 // ---------------------------------------------------------------------------
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, StubCurrentUserService>();
 
 // ---------------------------------------------------------------------------

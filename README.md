@@ -95,10 +95,10 @@ keeper-docket/
 |---|---|---|
 | Repo structure & archaeology | ✅ Complete | 4Minitz reviewed and documented |
 | Specs & ADRs (001–008) | ✅ Up to date | Amended 2026-12-25 (ADR-006, 007, 008) |
-| Docket REST API (`src/docket-azure`) | ✅ Ready | 176/176 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant |
-| Keeper — Portable (`src/keeper-portable`) | ✅ Ready | 12/12 unit tests + live evals passing (`claude-sonnet-4-6`); persistent staging, v1 prompt/schema |
-| `keeper-web` (`src/keeper-web`) | ✅ Ready | `/app/review` console wired, real user lookup, all 44 live E2E checks passing |
-| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Deferred until `INT-002` / Blog Post 4 decision |
+| Docket REST API (`src/docket-azure`) | ✅ Ready | 180/180 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant, dev `X-Dev-User-Id` |
+| Keeper — Portable (`src/keeper-portable`) | ✅ Ready | 18/18 unit tests + live evals passing (`claude-sonnet-4-6`); staging + deterministic `/whats-new` briefing API |
+| `keeper-web` (`src/keeper-web`) | ✅ Ready | "What's New" Daily Start (`/app/attention`), Watch/Remind, dev user switcher, `/app/review` console |
+| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Next up — built against the same specs, evals, and `whats_new.v1` contract |
 
 **Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for ports, setup, tests, and troubleshooting.
 

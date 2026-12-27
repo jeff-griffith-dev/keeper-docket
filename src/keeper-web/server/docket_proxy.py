@@ -27,7 +27,7 @@ _PROXY_HEADERS = {
 }
 
 # Headers from the browser request we forward to Docket
-_FORWARD_HEADERS = {"content-type", "accept"}
+_FORWARD_HEADERS = {"content-type", "accept", "x-dev-user-id"}
 
 
 def _client() -> httpx.Client:

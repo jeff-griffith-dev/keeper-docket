@@ -11,7 +11,7 @@
     :root {
       --bg:#0e0f11; --bg-surface:#16181c; --bg-raised:#1e2127; --bg-hover:#252830;
       --border:#2a2d35; --border-light:#343840;
-      --text-primary:#e8eaed; --text-secondary:#8b909a; --text-muted:#555a66;
+      --text-primary:#edf0f4; --text-secondary:#b0b7c3; --text-muted:#8f97a4;
       --overdue:#e05252; --overdue-bg:#1f1214;
       --due-soon:#e09052; --due-soon-bg:#1a1510;
       --on-track:#52a882; --on-track-bg:#0f1a15;
@@ -78,6 +78,14 @@
     .btn-success:hover{background:#42987a;}
     .btn-danger{color:var(--overdue);border:1px solid var(--border);}
     .btn-danger:hover{background:var(--overdue-bg);border-color:var(--overdue);}
+    .btn-watch{color:var(--text-secondary);border:1px solid var(--border);}
+    .btn-watch:hover{background:var(--bg-hover);color:var(--text-primary);border-color:var(--border-light);}
+    .btn-watch.active{background:var(--carry-bg);color:var(--carry-color);border-color:var(--carry-border);}
+    .inline-panel{margin:12px 0 0;background:var(--bg-raised);border:1px solid var(--border-light);border-radius:var(--radius-lg);padding:12px 14px;display:none;flex-direction:column;gap:10px;}
+    .inline-panel.visible{display:flex;}
+    .inline-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+    .inline-input{background:var(--bg);border:1px solid var(--border-light);border-radius:var(--radius);padding:5px 9px;font-size:12px;color:var(--text-primary);font-family:var(--font-sans);}
+    .inline-input:focus{outline:none;border-color:var(--accent);}
 
     .attrs-strip{display:flex;flex-wrap:wrap;gap:8px;}
     .attr-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--radius);background:var(--bg-raised);border:1px solid var(--border);font-family:var(--font-mono);font-size:11px;}
@@ -204,15 +212,13 @@
 
   <nav class="sidebar">
     <div class="nav-section">Workspace</div>
-    <a class="nav-item" href="/app/attention"><span class="nav-icon">⊙</span>My Attention</a>
+    <a class="nav-item" href="/app/attention"><span class="nav-icon">⊙</span>What's New</a>
     <a class="nav-item active" href="/app/series"><span class="nav-icon">◫</span>Series</a>
     <a class="nav-item" href="/app/review"><span class="nav-icon">✓</span>Review Proposals</a>
-    <div class="nav-section">Quick Access</div>
-    <a class="nav-item" href="/app/attention"><span class="nav-icon">◈</span>All My Items</a>
     <div class="nav-section">Actions</div>
     <a class="nav-item" href="/app/series"><span class="nav-icon">+</span>New Series</a>
     <div class="sidebar-footer">
-      <div class="sidebar-footer-text" id="sidebar-status">keeper v0.1.0<br>connecting…</div>
+      <div class="sidebar-footer-text" id="sidebar-status">keeper v0.2.0<br>connecting…</div>
     </div>
   </nav>
 
@@ -224,40 +230,43 @@
   </main>
 </div>
 
+<script src="/static/keeper-user.js"></script>
 <script>
   const API     = '/api';
-  const USER_ID = '00000000-0000-0000-0000-000000000001';
+  const KEEPER  = '/keeper';
   const TODAY   = new Date(); TODAY.setHours(0,0,0,0);
 
   let chain = [];
   let usersMap = {};
+  let currentWatch = null;
+  let currentReminder = null;
   let sort  = localStorage.getItem('keeper-history-sort') || 'newest';
 
   const itemId = new URLSearchParams(window.location.search).get('id');
   if (!itemId) { showError('No item ID provided.'); }
-  else { Promise.all([loadUser(), loadUsers()]).then(() => loadHistory()); }
-
-  async function loadUsers() {
-    try {
-      const r = await fetch(`${API}/users`);
-      if (!r.ok) return;
-      const list = await r.json();
-      usersMap = Object.fromEntries(list.map(u => [u.id, u.displayName]));
-    } catch {}
+  else {
+    KeeperUser.initTopbar().then(info => {
+      usersMap = info.usersMap || {};
+      loadHistory();
+    });
   }
 
   function go(path) { window.location.href = path; }
 
-  async function loadUser() {
+  async function loadPersonalState(targetId) {
     try {
-      const r = await fetch(`${API}/users/${USER_ID}`);
-      if (!r.ok) return;
-      const u = await r.json();
-      const ini = u.displayName.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-      document.getElementById('topbar-user').textContent   = u.displayName;
-      document.getElementById('topbar-avatar').textContent = ini;
-      document.getElementById('sidebar-status').innerHTML  = 'keeper v0.1.0<br>docket api · connected';
-    } catch {}
+      const [wRes, rRes] = await Promise.all([
+        fetch(`${KEEPER}/watches`),
+        fetch(`${KEEPER}/reminders`),
+      ]);
+      const watches = wRes.ok ? await wRes.json() : [];
+      const rems    = rRes.ok ? await rRes.json() : [];
+      currentWatch    = watches.find(w => w.actionItemId === targetId) || null;
+      currentReminder = rems.find(r => r.actionItemId === targetId) || null;
+    } catch {
+      currentWatch = null;
+      currentReminder = null;
+    }
   }
 
   async function loadHistory() {
@@ -267,6 +276,7 @@
       chain = await r.json();
       if (!chain.length) throw new Error('empty history');
       const cur = chain[chain.length - 1];
+      await loadPersonalState(cur.id);
       document.getElementById('bc-series').textContent  = cur.seriesName;
       document.getElementById('bc-series').onclick      = () => go('/app/series');
       document.getElementById('bc-meeting').textContent = fmtShort(cur.minutesScheduledFor);
@@ -281,7 +291,7 @@
     const cur     = chain[chain.length - 1];
     const origin  = chain[0];
     const urgency = classify(cur.dueDate);
-    const priLbl  = {4:'CRIT',3:'HIGH',2:'MED',1:'LOW'}[cur.priority] || 'MED';
+    const pri     = KeeperUser.priorityMeta(cur.priority);
     const stCls   = cur.status.toLowerCase();
     const isOpen  = stCls === 'open' || stCls === 'deferred';
 
@@ -299,13 +309,26 @@
         </div>
       </div>` : '';
 
-    const actions = isOpen ? `
+    const watchBtn = `
+      <button class="btn btn-watch ${currentWatch ? 'active' : ''}" onclick="toggleWatchPanel()">
+        ${currentWatch ? '★ Watching' : '☆ Watch'}
+      </button>`;
+    const remBtn = `
+      <button class="btn btn-watch ${currentReminder ? 'active' : ''}" onclick="toggleRemindPanel()">
+        ${currentReminder ? '🔔 ' + currentReminder.remindOn : '🔔 Remind me'}
+      </button>`;
+
+    const actions = `
+      ${watchBtn}
+      ${remBtn}
       <button class="btn btn-ghost" onclick="openNotePanel()">+ Note</button>
-      <button class="btn btn-ghost btn-danger" onclick="deferItem()">Defer</button>
-      <button class="btn btn-success" onclick="markDone()">✓ Mark done</button>
-    ` : `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">
+      ${isOpen ? `
+        <button class="btn btn-ghost btn-danger" onclick="deferItem()">Defer</button>
+        <button class="btn btn-success" onclick="markDone()">✓ Mark done</button>
+      ` : `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);align-self:center">
            ${stCls === 'done' ? '✓ Completed' : '✕ Abandoned'}
-         </span>`;
+         </span>`}
+    `;
 
     document.getElementById('main').innerHTML = `
       <div class="item-banner">
@@ -325,10 +348,35 @@
         </div>
         <div class="attrs-strip">
           ${cur.dueDate ? `<div class="attr-pill"><span class="al">due</span><span class="av ${urgency}">${fmtDue(cur.dueDate)}</span></div>` : ''}
-          <div class="attr-pill"><span class="al">priority</span><span class="av">${priLbl}</span></div>
+          <div class="attr-pill"><span class="al">priority</span><span class="av ${pri.cls}" style="padding:0 5px;border-radius:2px">${pri.label}</span></div>
           <div class="attr-pill"><span class="al">origin</span><span class="av">${fmtShort(origin.minutesScheduledFor)}</span></div>
           <div class="attr-pill"><span class="al">carried</span><span class="av">${chain.length === 1 ? 'first meeting' : chain.length + ' meetings'}</span></div>
-          ${cur.assignedInAbsentia ? `<div class="attr-pill"><span class="av" style="color:var(--text-muted)">assigned in absentia</span></div>` : ''}
+          ${cur.assignedInAbsentia ? `<div class="attr-pill"><span class="av" style="color:var(--carry-color)">assigned in absentia</span></div>` : ''}
+          ${currentWatch?.note ? `<div class="attr-pill"><span class="al">watching</span><span class="av">${esc(currentWatch.note)}</span></div>` : ''}
+          ${currentReminder ? `<div class="attr-pill"><span class="al">reminder</span><span class="av">${esc(currentReminder.remindOn)}${currentReminder.note ? ' · ' + esc(currentReminder.note) : ''}</span></div>` : ''}
+        </div>
+        <div class="inline-panel" id="watch-panel">
+          <div class="inline-row">
+            <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">Follow up on this item in What's New (only visible to you)</span>
+          </div>
+          <div class="inline-row">
+            <input class="inline-input" id="watch-note-input" style="flex:1;min-width:220px" placeholder="Optional note (e.g., Need Joe's proofs before client signoff)" value="${esc(currentWatch?.note || '')}">
+            <button class="btn btn-success" onclick="saveWatch()">${currentWatch ? 'Update watch' : '★ Start watching'}</button>
+            ${currentWatch ? `<button class="btn btn-danger" onclick="removeWatch()">Stop watching</button>` : ''}
+            <button class="btn btn-ghost" onclick="toggleWatchPanel(false)">Cancel</button>
+          </div>
+        </div>
+        <div class="inline-panel" id="remind-panel">
+          <div class="inline-row">
+            <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">Personal self-reminder (only visible to you)</span>
+          </div>
+          <div class="inline-row">
+            <input class="inline-input" type="date" id="remind-date-input" value="${esc(currentReminder?.remindOn || offsetLocalDate(1))}">
+            <input class="inline-input" id="remind-note-input" style="flex:1;min-width:200px" placeholder="Optional personal note" value="${esc(currentReminder?.note || '')}">
+            <button class="btn btn-success" onclick="saveReminder()">Save reminder</button>
+            ${currentReminder ? `<button class="btn btn-danger" onclick="clearReminder()">Clear</button>` : ''}
+            <button class="btn btn-ghost" onclick="toggleRemindPanel(false)">Cancel</button>
+          </div>
         </div>
         ${chainBar}
       </div>
@@ -467,6 +515,89 @@
       if (!r.ok) throw new Error(await r.text());
       loadHistory();
     } catch(e) { alert('Could not defer: ' + e.message); }
+  }
+
+  function toggleWatchPanel(force) {
+    const p = document.getElementById('watch-panel');
+    const rp = document.getElementById('remind-panel');
+    if (rp) rp.classList.remove('visible');
+    const show = typeof force === 'boolean' ? force : !p.classList.contains('visible');
+    p.classList.toggle('visible', show);
+    if (show) document.getElementById('watch-note-input')?.focus();
+  }
+
+  function toggleRemindPanel(force) {
+    const p = document.getElementById('remind-panel');
+    const wp = document.getElementById('watch-panel');
+    if (wp) wp.classList.remove('visible');
+    const show = typeof force === 'boolean' ? force : !p.classList.contains('visible');
+    p.classList.toggle('visible', show);
+    if (show) document.getElementById('remind-date-input')?.focus();
+  }
+
+  async function saveWatch() {
+    const cur = chain[chain.length - 1];
+    const note = (document.getElementById('watch-note-input')?.value || '').trim();
+    try {
+      const r = await fetch(`${KEEPER}/watches`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          actionItemId: cur.id,
+          note: note || null,
+          lastKnownStatus: cur.status,
+          seriesName: cur.seriesName,
+          minutesId: cur.minutesId,
+          topicTitle: cur.topicTitle,
+        }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      await loadPersonalState(cur.id);
+      render();
+    } catch (e) { showError('Could not save watch: ' + e.message); }
+  }
+
+  async function removeWatch() {
+    const cur = chain[chain.length - 1];
+    try {
+      const r = await fetch(`${KEEPER}/watches/${cur.id}`, { method: 'DELETE' });
+      if (!r.ok && r.status !== 204) throw new Error(await r.text());
+      await loadPersonalState(cur.id);
+      render();
+    } catch (e) { showError('Could not unwatch: ' + e.message); }
+  }
+
+  async function saveReminder() {
+    const cur = chain[chain.length - 1];
+    const remindOn = (document.getElementById('remind-date-input')?.value || '').trim();
+    const note = (document.getElementById('remind-note-input')?.value || '').trim();
+    if (!remindOn) return;
+    try {
+      const r = await fetch(`${KEEPER}/reminders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actionItemId: cur.id, remindOn, note: note || null }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      await loadPersonalState(cur.id);
+      render();
+    } catch (e) { showError('Could not save reminder: ' + e.message); }
+  }
+
+  async function clearReminder() {
+    if (!currentReminder) return;
+    const cur = chain[chain.length - 1];
+    try {
+      const r = await fetch(`${KEEPER}/reminders/${currentReminder.id}`, { method: 'DELETE' });
+      if (!r.ok) throw new Error(await r.text());
+      await loadPersonalState(cur.id);
+      render();
+    } catch (e) { showError('Could not clear reminder: ' + e.message); }
+  }
+
+  function offsetLocalDate(days) {
+    const dt = new Date(); dt.setHours(0,0,0,0); dt.setDate(dt.getDate() + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
   }
 
   // ── utilities ──

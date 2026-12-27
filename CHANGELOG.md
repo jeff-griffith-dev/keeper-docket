@@ -151,3 +151,34 @@ The original plan was to implement Keeper on the Microsoft platform first. Howev
 
 ---
 
+## [2026-12-27] — "What's New" Daily Start, Personal Self-Reminders, Watch/Follow-Up & Real Dev Identities (INT-002)
+
+### What happened
+- **Intent & Plan (`docs/04-intents/`):** Drafted, approved, and completed [INT-002-whats-new.md](docs/04-intents/INT-002-whats-new.md) and [INT-002-plan.md](docs/04-intents/INT-002-plan.md) — building a purely deterministic, stack-neutral personal briefing foundation ahead of Goal Line 2 (second stack) and future agentic features.
+- **Phase 1 — Dev-Only Real Identity (`src/docket-azure/`):**
+  - Updated `StubCurrentUserService` and `Program.cs` (`AddHttpContextAccessor`) so `Development`/`Testing` environments honor an optional `X-Dev-User-Id` header (falling back to `StubUserId` when omitted or malformed, and ignored outside dev/test). Zero Docket schema or endpoint changes (ADR-002).
+  - Added `DevIdentityTests.cs` covering acting-user `GET /users/{id}/open-items`, cross-user `403`, note `Author` attribution, and malformed-header fallback.
+  - **Verification:** `dotnet test` — **180 passed, 0 failed, 0 skipped** (up from 176).
+- **Phase 2 — Deterministic Briefing Backend & Personal SQLite State (`src/keeper-portable/`):**
+  - Extended `docket.py` with `acting_user_id` header forwarding (`X-Dev-User-Id`) and public API wrappers `get_open_items`, `get_action_item`, and `get_action_item_history`.
+  - Extended `staging.py` (`keeper-staging.db`) with three restart-safe personal tables: `user_briefing_state` (`last_checked_at` watermark), `watched_items`, and `reminders`.
+  - Added `briefing.py` (`build_briefing`), stack-neutral contract schema `prompts/whats_new.v1.schema.json`, and HTTP routes in `run.py`: `GET /whats-new`, `POST /whats-new/ack`, `GET/POST /watches`, `DELETE /watches/<action_item_id>`, `GET/POST /reminders`, `DELETE /reminders/<reminder_id>`.
+  - **Verification:** `unittest` — **18/18 passed** (`0.973s`; 6 new tests in `tests/test_briefing.py`).
+- **Phase 3 — `keeper-web` Daily Start UI, User Switcher & Watch/Remind Controls (`src/keeper-web/`):**
+  - Updated `docket_proxy.py` and `keeper_proxy.py` to forward `X-Dev-User-Id`; fixed `Flask(__name__, static_folder=None)` in `server/app.py` so `/static/keeper-user.js` serves from `src/static/` cleanly.
+  - Added shared `src/static/keeper-user.js` across all 5 pages: topbar dev user switcher backed by `GET /api/users`, automatic `X-Dev-User-Id` injection on `/api/*` and `/keeper/*`, and Docket's true `1` (Critical)–`5` (Minimal) priority mapping (fixing leftover inverted priority labels in `attention.html`, `item.html`, and `minutes.html`).
+  - Evolved `/app/attention` into **"What's New" (Daily Start)**: summary strip, *New Since Last Check* feed with **Mark caught up**, *My Personal Reminders* (snooze `+1d`/`+3d`, dismiss), *Pending Proposals Awaiting Review*, *My Commitments* (5 urgency groups + inline Note & Reminder modals), and *Following Up On (Watching)*.
+  - Added explicit **☆ Watch / ★ Watching** and **🔔 Remind me** controls on `/app/item` and quick **☆ / ★** Watch toggles on `/app/minutes`.
+- **Phase 4 — Live Full-Stack E2E Verification (`keeper-web` → `Keeper` → `Docket`):**
+  - **35/35 checks passed** across real user identities (*Jeff Griffith* & *Priya Patel*): in-absentia assignment detection, *Mark caught up* watermark reset, cross-user note attribution (`new_note`), watching another participant's item, personal due-today reminder, `watched_status_change` detection when Priya completed her item, and clean dismiss/unwatch teardown.
+
+### Why
+Once commitments land in Docket, the daily question for a Keeper user is *"what's new since I last looked, what needs my attention today, and what am I waiting on?"* Building this as a purely deterministic, stack-neutral contract in Keeper (keeping Docket's schema clean) gives immediate daily utility in `keeper-web`, fixes dev testing with real user identities, and creates the exact structured foundation for Goal Line 2 (second stack) and future agentic/Slack briefings.
+
+### What comes next
+- Begin **Goal Line 2** (second stack built against the same OpenAPI contract, `INT-001` prompts/evals, and `INT-002` `whats_new.v1.schema.json` contract).
+- Draft Blog Posts 4 & 5 (Goal Line 1 wiring story + ADR-005 real-world agency topology discovery).
+- Revisit ADR-005 v2 schema only after real user feedback.
+
+---
+

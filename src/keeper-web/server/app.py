@@ -24,7 +24,7 @@ WEB_ROOT = SERVER_DIR.parent
 CLIENT_DIR = WEB_ROOT / "src"
 PROTOTYPE_DIR = WEB_ROOT / "prototypes"
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=None)
 
 
 @app.route("/health")
@@ -46,7 +46,7 @@ def api_proxy(path):
             headers={
                 "Access-Control-Allow-Origin": "*",
                 "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE",
-                "Access-Control-Allow-Headers": "Content-Type,Accept,X-Keeper-Token",
+                "Access-Control-Allow-Headers": "Content-Type,Accept,X-Keeper-Token,X-Dev-User-Id",
             },
             status=204,
         )

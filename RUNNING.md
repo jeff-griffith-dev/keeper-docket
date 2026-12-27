@@ -15,7 +15,7 @@ That launches three titled PowerShell windows:
 | **Keeper** | `http://localhost:3000` (`/health`) | Transcript extraction, SQLite staging & Slack intake |
 | **keeper-web** | `http://localhost:3001` | Browser UI & Review Console |
 
-Start in the browser at **http://localhost:3001/app/attention** (or jump straight to **http://localhost:3001/app/review** to submit/review a transcript).
+Start in the browser at **http://127.0.0.1:3001/app/attention** (**What's New** Daily Start) or jump straight to **http://127.0.0.1:3001/app/review** to submit/review a transcript. Use the topbar **`as <User>`** selector to switch between real Docket users in local development (`X-Dev-User-Id`).
 
 ---
 
@@ -24,7 +24,7 @@ Start in the browser at **http://localhost:3001/app/attention** (or jump straigh
 ### 1. Docket API (`src/docket-azure`)
 - Requires **.NET 9 SDK** (or newer).
 - Dev DB is SQLite (`src/Docket.Api/docket-dev.db`, created & seeded automatically on startup).
-- Verify: `dotnet test src\docket-azure\Docket.sln` → **176 passed**.
+- Verify: `dotnet test src\docket-azure\Docket.sln` → **180 passed**.
 
 ### 2. Keeper (`src/keeper-portable`)
 ```powershell
@@ -60,10 +60,10 @@ Required `.env` keys:
 ## Tests & Evals
 
 ```powershell
-# Docket (176 tests)
+# Docket (180 tests)
 dotnet test src\docket-azure\Docket.sln --verbosity minimal
 
-# Keeper unit tests (12 tests)
+# Keeper unit tests (18 tests — capture + What's New briefing/watches/reminders)
 src\keeper-portable\.venv\Scripts\python.exe -m unittest discover -s src\keeper-portable\tests -v
 
 # Extraction evals (uses ANTHROPIC_API_KEY)
@@ -100,6 +100,7 @@ Slack connects to Keeper via HTTP (`POST /slack/events` on port `3000`, typicall
 4. Click **Confirm & Write to Docket** → opens **Draft Minutes** (`/app/minutes?id=...`).
 5. Click **Finalize**: Docket blocks any unresolved `Adhoc` item (`409 UNRESOLVED_ITEMS`). Mark it **Done**, or **Defer** it (which promotes its topic to `Recurring` so it carries forward automatically to the next meeting).
 6. Create the next meeting in `/app/series` and verify carried-forward items link cleanly in **Item History** (`/app/item?id=...`).
+7. Start your day in **What's New** (`/app/attention`): switch to your user in the topbar, review *New Since Last Check* (including `assignedInAbsentia` items and new notes), click **✓ Mark caught up**, set personal **🔔 Remind me** dates, or click **☆ Watch** on any item in `/app/minutes` or `/app/item` to follow up on dependencies without cluttering your own list.
 
 ---
 

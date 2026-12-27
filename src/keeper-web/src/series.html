@@ -17,9 +17,9 @@
       --border:       #2a2d35;
       --border-light: #343840;
 
-      --text-primary:   #e8eaed;
-      --text-secondary: #8b909a;
-      --text-muted:     #555a66;
+      --text-primary:   #edf0f4;
+      --text-secondary: #b0b7c3;
+      --text-muted:     #8f97a4;
 
       --overdue:      #e05252;
       --overdue-bg:   #1f1214;
@@ -338,7 +338,7 @@
   <nav class="sidebar">
     <div class="nav-section">Workspace</div>
     <a class="nav-item" href="/app/attention">
-      <span class="nav-icon">⊙</span>My Attention
+      <span class="nav-icon">⊙</span>What's New
     </a>
     <a class="nav-item active" href="/app/series">
       <span class="nav-icon">◫</span>Series
@@ -347,17 +347,13 @@
     <a class="nav-item" href="/app/review">
       <span class="nav-icon">✓</span>Review Proposals
     </a>
-    <div class="nav-section">Quick Access</div>
-    <a class="nav-item" href="/app/attention">
-      <span class="nav-icon">◈</span>All My Items
-    </a>
     <div class="nav-section">Actions</div>
     <div class="nav-item" onclick="newSeries()">
       <span class="nav-icon">+</span>New Series
     </div>
     <div class="sidebar-footer">
       <div class="sidebar-footer-text" id="sidebar-status">
-        keeper v0.1.0<br>connecting…
+        keeper v0.2.0<br>connecting…
       </div>
     </div>
   </nav>
@@ -420,9 +416,9 @@
   <div class="ctx-item destructive" onclick="ctxMinutes('abandon')"><span class="ctx-icon">✕</span> Abandon</div>
 </div>
 
+<script src="/static/keeper-user.js"></script>
 <script>
-  const API     = '/api';
-  const USER_ID = '00000000-0000-0000-0000-000000000001';
+  const API = '/api';
 
   let activeSeries   = [];
   let archivedSeries = [];
@@ -433,24 +429,7 @@
   let ctxMinutesStat = null;
 
   // ── Boot ───────────────────────────────────────────────────────
-  loadUser();
-  loadSeries();
-
-  // ── Load user ──────────────────────────────────────────────────
-  async function loadUser() {
-    try {
-      const r = await fetch(`${API}/users/${USER_ID}`);
-      if (!r.ok) return;
-      const u = await r.json();
-      const initials = u.displayName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
-      document.getElementById('topbar-user').textContent    = u.displayName;
-      document.getElementById('topbar-avatar').textContent  = initials;
-      document.getElementById('sidebar-status').innerHTML   = `keeper v0.1.0<br>docket api · connected`;
-    } catch {
-      document.getElementById('sidebar-status').innerHTML =
-        `keeper v0.1.0<br><span style="color:var(--overdue)">docket api · error</span>`;
-    }
-  }
+  KeeperUser.initTopbar().then(() => loadSeries());
 
   // ── Load all series ────────────────────────────────────────────
   async function loadSeries() {

@@ -16,9 +16,9 @@
       --bg-hover:     #252830;
       --border:       #2a2d35;
       --border-light: #343840;
-      --text-primary:   #e8eaed;
-      --text-secondary: #8b909a;
-      --text-muted:     #555a66;
+      --text-primary:   #edf0f4;
+      --text-secondary: #b0b7c3;
+      --text-muted:     #8f97a4;
       --overdue:      #e05252;
       --overdue-bg:   #1f1214;
       --due-soon:     #e09052;
@@ -263,15 +263,13 @@
 
   <nav class="sidebar">
     <div class="nav-section">Workspace</div>
-    <a class="nav-item" href="/app/attention"><span class="nav-icon">⊙</span>My Attention</a>
+    <a class="nav-item" href="/app/attention"><span class="nav-icon">⊙</span>What's New</a>
     <a class="nav-item active" href="/app/series"><span class="nav-icon">◫</span>Series</a>
     <a class="nav-item" href="/app/review"><span class="nav-icon">✓</span>Review Proposals</a>
-    <div class="nav-section">Quick Access</div>
-    <a class="nav-item" href="/app/attention"><span class="nav-icon">◈</span>All My Items</a>
     <div class="nav-section">Actions</div>
     <a class="nav-item" href="/app/series"><span class="nav-icon">+</span>New Series</a>
     <div class="sidebar-footer">
-      <div class="sidebar-footer-text" id="sidebar-status">keeper v0.1.0<br>connecting…</div>
+      <div class="sidebar-footer-text" id="sidebar-status">keeper v0.2.0<br>connecting…</div>
     </div>
   </nav>
 
@@ -288,19 +286,23 @@
   <div class="ctx-section">Action item</div>
   <div class="ctx-item" onclick="ctxItem('done')"><span class="ctx-icon">✓</span> Mark done</div>
   <div class="ctx-item" onclick="ctxItem('defer')"><span class="ctx-icon">→</span> Defer</div>
+  <div class="ctx-item" id="ctx-watch-item" onclick="ctxItem('watch')"><span class="ctx-icon">☆</span> Watch / Follow up</div>
   <div class="ctx-item" onclick="ctxItem('open-item')"><span class="ctx-icon">⊞</span> Open item</div>
   <div class="ctx-sep"></div>
   <div class="ctx-item destructive" onclick="ctxItem('abandon')"><span class="ctx-icon">✕</span> Abandon</div>
 </div>
 
+<script src="/static/keeper-user.js"></script>
 <script>
   const API     = '/api';
-  const USER_ID = '00000000-0000-0000-0000-000000000001';
+  const KEEPER  = '/keeper';
   const TODAY   = new Date(); TODAY.setHours(0,0,0,0);
 
   let minutes    = null;
+  let seriesName = null;
   let seriesList = [];
   let usersMap   = {};
+  let watchedSet = new Set();
   let ctxItemId  = null;
 
   // ── Boot ───────────────────────────────────────────────────────
@@ -308,29 +310,20 @@
   if (!minutesId) {
     showError('No meeting ID provided. <a href="/app/series">Go to Series</a>');
   } else {
-    Promise.all([loadUser(), loadUsers()]).then(() => loadMinutes(minutesId));
+    KeeperUser.initTopbar().then(async info => {
+      usersMap = info.usersMap || {};
+      await loadWatches();
+      await loadMinutes(minutesId);
+    });
   }
 
-  async function loadUsers() {
+  async function loadWatches() {
     try {
-      const r = await fetch(`${API}/users`);
+      const r = await fetch(`${KEEPER}/watches`);
       if (!r.ok) return;
       const list = await r.json();
-      usersMap = Object.fromEntries(list.map(u => [u.id, u.displayName]));
-    } catch { /* silent */ }
-  }
-
-  // ── Load user ──────────────────────────────────────────────────
-  async function loadUser() {
-    try {
-      const r = await fetch(`${API}/users/${USER_ID}`);
-      if (!r.ok) return;
-      const u = await r.json();
-      const initials = u.displayName.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
-      document.getElementById('topbar-user').textContent   = u.displayName;
-      document.getElementById('topbar-avatar').textContent = initials;
-      document.getElementById('sidebar-status').innerHTML  = `keeper v0.1.0<br>docket api · connected`;
-    } catch { /* silent */ }
+      watchedSet = new Set(list.map(w => w.actionItemId));
+    } catch {}
   }
 
   // ── Load minutes ───────────────────────────────────────────────
@@ -459,6 +452,8 @@
     fetch(`${API}/series/${m.seriesId}`)
       .then(r => r.json())
       .then(s => {
+        seriesName = s.name;
+        document.getElementById('bc-series').textContent = s.name;
         document.querySelectorAll('.series-link').forEach(el => el.textContent = s.name);
       }).catch(() => {});
   }
@@ -535,7 +530,7 @@
       ? `<div style="padding:10px 14px;font-family:var(--font-mono);font-size:12px;color:var(--text-muted)">
            Skipped — not discussed this meeting.
          </div>`
-      : t.actionItems.map(a => renderActionItem(a, isDraft)).join('') +
+      : t.actionItems.map(a => renderActionItem(a, isDraft, t.title)).join('') +
         (isDraft ? `<div class="add-item-row">
           <input class="add-item-input" id="add-item-${t.id}" placeholder="Add action item…" onkeydown="if(event.key==='Enter')addItemInline('${t.id}')">
           <button class="add-item-btn" onclick="addItemInline('${t.id}')">+ add</button>
@@ -558,19 +553,27 @@
   }
 
   // ── Render action item ─────────────────────────────────────────
-  function renderActionItem(a, isDraft) {
+  function renderActionItem(a, isDraft, topicTitle) {
     const status   = a.status.toLowerCase();
     const urgency  = classifyDue(a.dueDate);
     const dueText  = formatDue(a.dueDate);
-    const priLabel = { 4:'CRIT', 3:'HIGH', 2:'MED', 1:'LOW' }[a.priority] || 'MED';
+    const pri      = KeeperUser.priorityMeta(a.priority);
     const isDone   = status === 'done';
+    const isWatched = watchedSet.has(a.id);
+
+    const watchBtn = `
+      <button class="ai-action-btn" style="${isWatched ? 'border-color:var(--carry-color);color:var(--carry-color);background:var(--carry-bg)' : ''}"
+              title="${isWatched ? 'Stop watching in What\'s New' : 'Watch / follow up in What\'s New'}"
+              onclick="toggleWatch(event,'${a.id}')">${isWatched ? '★ watching' : '☆ watch'}</button>`;
 
     const actions = isDraft ? `
+      ${watchBtn}
       <button class="ai-action-btn done"
               onclick="markDone(event,'${a.id}')">✓ done</button>
       <button class="ai-action-btn"
               onclick="deferItem(event,'${a.id}')">defer</button>
     ` : `
+      ${watchBtn}
       <button class="ai-action-btn"
               onclick="openItem(event,'${a.id}')">history</button>
     `;
@@ -586,12 +589,48 @@
             <span class="ai-responsible">${escHtml(resolveResponsible(a.responsibleId))}</span>
             ${a.dueDate ? `<span class="meta-sep">·</span>
             <span class="ai-due ${urgency}">${dueText}</span>` : ''}
+            ${isWatched ? `<span class="meta-sep">·</span><span style="font-family:var(--font-mono);font-size:10px;color:var(--carry-color)">★ watching</span>` : ''}
           </div>
         </div>
-        <span class="ai-priority priority-${a.priority}">${priLabel}</span>
+        <span class="ai-priority ${pri.cls}" title="${pri.label}">${pri.code}</span>
         <span class="ai-status ${status}">${a.status}</span>
         <div class="ai-actions">${actions}</div>
       </div>`;
+  }
+
+  async function toggleWatch(e, actionItemId) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    const isWatched = watchedSet.has(actionItemId);
+    try {
+      if (isWatched) {
+        const r = await fetch(`${KEEPER}/watches/${actionItemId}`, { method: 'DELETE' });
+        if (!r.ok && r.status !== 204) throw new Error(await r.text());
+        watchedSet.delete(actionItemId);
+      } else {
+        let foundItem = null, foundTopic = null;
+        for (const t of (minutes?.topics || [])) {
+          const hit = (t.actionItems || []).find(a => a.id === actionItemId);
+          if (hit) { foundItem = hit; foundTopic = t; break; }
+        }
+        const r = await fetch(`${KEEPER}/watches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            actionItemId,
+            lastKnownStatus: foundItem?.status || 'Open',
+            seriesId: minutes?.seriesId || null,
+            seriesName: seriesName || null,
+            minutesId: minutes?.id || null,
+            topicTitle: foundTopic?.title || null,
+          }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        watchedSet.add(actionItemId);
+      }
+      renderPage();
+    } catch (err) {
+      alert('Could not update watch: ' + err.message);
+    }
   }
 
   // ── Responsible name resolution (via GET /api/users) ───────────
@@ -633,7 +672,7 @@
   async function createActionItem(topicId, title) {
     try {
       const dueStr = prompt('Due date (YYYY-MM-DD, optional):');
-      const payload = { title, responsibleId: USER_ID, priority: 3 };
+      const payload = { title, responsibleId: KeeperUser.getId(), priority: 3 };
       if (dueStr && /^\d{4}-\d{2}-\d{2}$/.test(dueStr.trim())) {
         payload.dueDate = dueStr.trim();
       }
@@ -793,6 +832,12 @@
   function showItemCtx(e, itemId) {
     e.preventDefault(); e.stopPropagation();
     ctxItemId = itemId; hideMenus();
+    const wEl = document.getElementById('ctx-watch-item');
+    if (wEl) {
+      wEl.innerHTML = watchedSet.has(itemId)
+        ? '<span class="ctx-icon">★</span> Stop watching'
+        : '<span class="ctx-icon">☆</span> Watch / Follow up';
+    }
     itemCtx.style.left = Math.min(e.clientX, window.innerWidth  - 200) + 'px';
     itemCtx.style.top  = Math.min(e.clientY, window.innerHeight - 200) + 'px';
     itemCtx.classList.add('visible');
@@ -803,6 +848,7 @@
     switch(action) {
       case 'done':      markDone({ preventDefault:()=>{}, stopPropagation:()=>{} }, ctxItemId); break;
       case 'defer':     deferItem({ preventDefault:()=>{}, stopPropagation:()=>{} }, ctxItemId); break;
+      case 'watch':     toggleWatch(null, ctxItemId); break;
       case 'open-item': openItem(null, ctxItemId); break;
       case 'abandon':
         alert('Per Docket domain rules, Abandoned is system-set only (via Abandon Meeting or Archive Series).');
