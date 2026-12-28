@@ -5,21 +5,28 @@
 ```powershell
 cd C:\Projects\4Minitiz\Repo
 
-# Goal Line 1 — Portable Keeper (Python/Flask + Anthropic Claude on :3000)
+# Goal Line 1 — Azure Docket (.NET 9 :57526) + Portable Keeper (Python :3000)
 .\start-dev.ps1
 
-# Goal Line 2 — Azure Keeper (.NET 10 + Microsoft Agent Framework + Azure OpenAI on :3002)
-.\start-dev.ps1 -KeeperStack azure
+# Full Azure Stack — Azure Docket (.NET 9 :57526) + Azure Keeper (.NET 10 :3002)
+.\start-dev.ps1 -DocketStack azure -KeeperStack azure
+
+# Full Portable Stack — Portable Docket (Python :57528) + Portable Keeper (Python :3000)
+.\start-dev.ps1 -DocketStack portable -KeeperStack portable
+
+# Cross-Stack Mix — Portable Docket (Python :57528) + Azure Keeper (.NET 10 :3002)
+.\start-dev.ps1 -DocketStack portable -KeeperStack azure
 ```
 
 That launches three titled PowerShell windows:
 
 | Service | URL | Purpose |
 |---|---|---|
-| **Docket API** | `https://localhost:57526` (Scalar docs: `/scalar/v1`) | Commitment store & REST API |
+| **Docket (Azure)** | `https://localhost:57526` (Scalar docs: `/scalar/v1`) | .NET 9 commitment store & REST API |
+| **Docket (Portable)** | `http://localhost:57528` (Swagger docs: `/docs`) | Python FastAPI + SQLAlchemy (SQLite/PostgreSQL) commitment store |
 | **Keeper (Portable)** | `http://localhost:3000` (`/health`) | Python transcript extraction, SQLite staging & Slack intake |
 | **Keeper (Azure)** | `http://localhost:3002` (`/health`, `/scalar/v1`, `/api/messages`) | .NET 10 Agent Framework extraction, SQLite staging & Teams intake |
-| **keeper-web** | `http://localhost:3001` | Browser UI & Review Console (works with either Keeper stack with zero UI edits) |
+| **keeper-web** | `http://localhost:3001` | Browser UI & Review Console (works with all 4 stack combinations with zero UI edits) |
 
 Start in the browser at **http://127.0.0.1:3001/app/attention** (**What's New** Daily Start) or jump straight to **http://127.0.0.1:3001/app/review** to submit/review a transcript. Use the topbar **`as <User>`** selector to switch between real Docket users in local development (`X-Dev-User-Id`).
 
@@ -31,6 +38,16 @@ Start in the browser at **http://127.0.0.1:3001/app/attention** (**What's New** 
 - Requires **.NET 9 SDK** (or newer).
 - Dev DB is SQLite (`src/Docket.Api/docket-dev.db`, created & seeded automatically on startup).
 - Verify: `dotnet test src\docket-azure\Docket.sln` → **180 passed**.
+
+### 1b. Docket — Portable Stack (`src/docket-portable`)
+```powershell
+cd src\docket-portable
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+```
+- Defaults to SQLite (`docket-portable-dev.db`) on `http://localhost:57528` (`/docs` for Swagger UI).
+- Optional PostgreSQL 16 via `docker compose up -d` (`DATABASE_URL=postgresql+psycopg://docket:docket@localhost:5433/docket`).
+- Verify: `src\docket-portable\.venv\Scripts\pytest.exe src\docket-portable\tests -v` → **12 passed**.
 
 ### 2. Keeper (`src/keeper-portable`)
 ```powershell
@@ -75,8 +92,11 @@ Required `.env` keys:
 ## Tests & Evals
 
 ```powershell
-# Docket (180 tests)
+# Docket — Azure (180 tests)
 dotnet test src\docket-azure\Docket.sln --verbosity minimal
+
+# Docket — Portable (12 pytest)
+src\docket-portable\.venv\Scripts\pytest.exe src\docket-portable\tests -v
 
 # Keeper — Portable unit tests (18 tests)
 src\keeper-portable\.venv\Scripts\python.exe -m unittest discover -s src\keeper-portable\tests -v

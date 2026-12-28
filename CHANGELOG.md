@@ -214,3 +214,26 @@ Once commitments land in Docket, the daily question for a Keeper user is *"what'
 
 ---
 
+## [2026-12-28] — Goal Line 2 Complete (Part 2): Docket Portable Stack in Python/PostgreSQL (`INT-004`)
+
+### What happened
+- **Intent & Plan (`docs/04-intents/`):** Approved and completed [INT-004-docket-portable.md](docs/04-intents/INT-004-docket-portable.md) and [INT-004-plan.md](docs/04-intents/INT-004-plan.md), finishing the full two-stack matrix promised in ADR-001.
+- **Docket Portable Stack (`src/docket-portable/`):**
+  - Implemented all **26 OpenAPI paths** from `docs/01-spec/docket-openapi.yaml` plus `/health` and `/docs` in Python using **FastAPI**, **SQLAlchemy 2.0**, **Pydantic v2**, and **uvicorn** (default `:57528`).
+  - Full domain & error parity with `src/docket-azure`: contextual participant RBAC (`Moderator`, `Invited`, `Informed`) + atomic moderator transfer + single-moderator guard, pre-creation gate (`409 UNRESOLVED_DRAFTS_EXIST` camelCase `unresolvedMinutes`), mechanical carry-forward (recurring open topics, pinned global note, labels, `sourceActionItemId`), ADR-006 *No Item May Disappear* (`Adhoc → Recurring` defer promotion + `409 UNRESOLVED_ITEMS` `blockingItemIds`), ADR-007 (`GET /users?email=&q=`, `sourceActionItemId` cycle guard, series-scoped `/history`), `AddAttendee` guards, phase-aware `ActionItemNote` (`Meeting`/`PostMeeting`) with hydrated `author`, 6 protected system labels (`403 SYSTEM_LABEL`), RFC 7807 `application/problem+json` errors, and dev-only `X-Dev-User-Id` acting-user support.
+  - Defaults to SQLite (`docket-portable-dev.db`) for zero-friction local dev, with `psycopg` driver support and `docker-compose.yml` for **PostgreSQL 16** (host port `5433` to avoid colliding with local Postgres on `5432`).
+  - **Verification:** `pytest` — **12/12 passed**; **live PostgreSQL 16 smoke test** via `docker compose` passed across all 12 tables, seeds, ADR-006 defer promotion, mechanical carry-forward, and 2-node lineage history.
+- **Live 2×2 Stack Interoperability Matrix E2E (zero code changes to `keeper-web`, `keeper-portable`, `stack-azure`, or `docket-azure`):**
+  - **Pure Portable Stack (`keeper-web` → `keeper-portable` → `docket-portable`):** **6/6** checks passed (capture/ADR-006 defer promotion/carry-forward + What's New/Watch/Reminder/user switching).
+  - **Cross-Stack (`keeper-web` → `stack-azure` `.NET 10` [live Foundry `gpt-4o`] → `docket-portable` Python):** **5/5** checks passed (Teams `/api/messages` staging → user reconciliation against Python Docket → commit + provenance notes into Python Docket → `.NET 10` What's New aggregating live Python Docket data).
+- **Launcher & Docs:** Updated [start-dev.ps1](start-dev.ps1) with `-DocketStack azure|portable -KeeperStack portable|azure`, plus `src/docket-portable/README.md`, `README.md`, and `RUNNING.md`.
+
+### Why
+Building both Keeper and Docket twice from the same domain model, OpenAPI spec, prompts, and evals completes Goal Line 2 and proves ADR-001 empirically: any cell of the 2×2 stack matrix (`Azure` / `Portable` × `Keeper` / `Docket`) runs behind `keeper-web` with zero UI or cross-stack code edits.
+
+### What comes next
+- Draft Goal Line 2 blog posts documenting the two-stack proof, Microsoft Agent Framework (`1.29.0`) + M365 Agents SDK (`1.10.90`), live Foundry `gpt-4o` vs. Claude evals, and the 2×2 live interop matrix.
+- Revisit ADR-005 v2 (`Engagement` grouping) or conversational Teams/Slack `"@Keeper what's up today?"` layered on top of `/whats-new`.
+
+---
+

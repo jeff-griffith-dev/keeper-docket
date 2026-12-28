@@ -80,6 +80,7 @@ keeper-docket/
 ├── src/
 │   ├── core/                        ← shared stack-neutral prompts, JSON schemas & multi-target evals
 │   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (180 tests)
+│   ├── docket-portable/             ← Python FastAPI + SQLAlchemy 2.0 (SQLite/PostgreSQL, 12 pytest)
 │   ├── keeper-portable/             ← Python Slack Bolt + Flask + Anthropic API agent (18 tests)
 │   ├── keeper-web/                  ← Flask proxy + HTML/HTMX browser review console
 │   └── stack-azure/                 ← .NET 10 Microsoft Agent Framework + M365 Agents SDK (26 tests)
@@ -99,7 +100,7 @@ keeper-docket/
 | Keeper — Portable (`src/keeper-portable`) | ✅ Ready | 18/18 unit tests + live evals passing (`claude-sonnet-4-6`); staging + deterministic `/whats-new` briefing API |
 | `keeper-web` (`src/keeper-web`) | ✅ Ready | "What's New" Daily Start (`/app/attention`), Watch/Remind, dev user switcher, `/app/review` console |
 | Keeper — Azure Stack (`src/stack-azure`) | ✅ Ready | .NET 10 + Microsoft Agent Framework (`1.29.0`) + M365 Agents SDK (`1.10.90`); 26/26 tests, live Foundry `gpt-4o` evals (`1.0`/`1.0`), and 45/45 live swap & Teams→Commit E2E checks passing |
-| Docket — Portable (`src/docket-portable`) | 🔜 Goal Line 2 (`INT-004`) | Next up — Python Docket built against `docket-openapi.yaml` |
+| Docket — Portable (`src/docket-portable`) | ✅ Ready | Python FastAPI + SQLAlchemy 2.0; all 26 OpenAPI paths, 12/12 pytest, live PostgreSQL 16 verified, 2×2 stack interop E2E passing |
 
 **Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for ports, setup, tests, and troubleshooting.
 
@@ -109,8 +110,8 @@ This table reflects what actually exists in this repository right now. It is upd
 
 ## Two Goal Lines (and Two Stacks)
 
-- **Goal Line 1:** Finish a working, tested product on **one stack** first (`docket-azure` + `keeper-portable` + `keeper-web`), with stack-neutral specs, prompts, and evals.
-- **Goal Line 2:** Build a second stack from the exact same specs, OpenAPI contract, and evals — demonstrating that the problem comes first and the tools are chosen to fit.
+- **Goal Line 1 (✅ Complete):** Finish a working, tested product on **one stack** first (`docket-azure` + `keeper-portable` + `keeper-web`), with stack-neutral specs, prompts, and evals.
+- **Goal Line 2 (✅ Complete):** Build the second stack (`stack-azure` Keeper in `.NET 10` + `docket-portable` Docket in Python/PostgreSQL) from the exact same specs, OpenAPI contract, and evals — verified live across all 4 cells of the 2×2 stack matrix with zero `keeper-web` UI changes.
 
 | | Target Azure Stack | Target Portable Stack |
 |---|---|---|
