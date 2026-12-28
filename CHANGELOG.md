@@ -182,3 +182,35 @@ Once commitments land in Docket, the daily question for a Keeper user is *"what'
 
 ---
 
+## [2026-12-28] — Goal Line 2 (Part 1): Shared Core & Keeper Azure Stack (`INT-003`)
+
+### What happened
+- **Intent, Plan & ADR Amendments (`docs/04-intents/`, `docs/02-architecture/`):**
+  - Approved [INT-003-keeper-azure.md](docs/04-intents/INT-003-keeper-azure.md) and [INT-003-plan.md](docs/04-intents/INT-003-plan.md) sequencing Goal Line 2 as `INT-003` (Keeper — Azure Stack) followed by `INT-004` (Docket — Portable Stack in Python).
+  - Amended [ADR-001](docs/02-architecture/ADR-001-two-stack.md) and [ADR-004](docs/02-architecture/ADR-004-ai-orchestration.md) with real-world Dec 2026 SDK findings: `Microsoft.Agents.AI` `1.29.0` (GA) targets `.NET 10` (`net10.0`), and deprecated Bot Framework SDK v4 is superseded by **Microsoft 365 Agents SDK** (`Microsoft.Agents.Hosting.AspNetCore` `1.10.90`).
+- **Phase 0 — Shared Stack-Neutral Core (`src/core/`):**
+  - Promoted `prompts/` (`extract_commitments.v1.md`, `extract_commitments.v1.schema.json`, `whats_new.v1.schema.json`) and `evals/` (fixtures + `run_evals.py`) from `src/keeper-portable/` into `src/core/`.
+  - Extended `src/core/evals/run_evals.py` with `--target portable|http --url <base-url>` so both Keeper stacks are scored with the exact same rubric.
+  - Fixed a wall-clock date flake in `src/keeper-portable/tests/test_briefing.py`.
+  - **Verification:** `keeper-portable` `unittest` **18/18 passed**; `run_evals.py --dry-run` **3/3 fixtures OK**.
+- **Phases 1–4 — Keeper Azure Stack (`src/stack-azure/`):**
+  - Created `Keeper.sln` (`.NET 10`) with clean layering: `Keeper.Core`, `Keeper.Infrastructure`, `Keeper.Api`, `Keeper.Tests`.
+  - **Persistence & Docket Client:** EF Core + SQLite (`SqliteStagingStore`) for restart-safe `proposals`, `user_briefing_state`, `watched_items`, and `reminders`; typed `DocketClient` calling Docket's public REST API only (`X-Dev-User-Id` forwarding, fail-closed `SslVerify` default).
+  - **Microsoft Agent Framework Extractor (ADR-004):** `AzureAgentCommitmentExtractor` wrapping `AzureOpenAIClient` / Azure AI Foundry `/openai/v1/` `OpenAIClient` → `IChatClient` → `ChatClientAgent` (`Microsoft.Agents.AI` `1.29.0` + `Microsoft.Agents.AI.OpenAI` `1.29.0`), loading `src/core/prompts/extract_commitments.v1.md` with `ChatResponseFormat.Json`, `Temperature = 0f`, and a single validation-feedback self-correction retry (added after strict calendar validation caught `gpt-4o` occasionally emitting `2026-02-29` on a non-leap year). No descent to Semantic Kernel required.
+  - **Full HTTP Contract Parity (`INT-001` + `INT-002`):** Implemented `/health`, `/proposals*`, `/whats-new*`, `/watches*`, `/reminders*`, plus Scalar OpenAPI docs (`/scalar/v1`) and `.env` loading.
+  - **Teams Intake Endpoint (ADR-008):** Wired `KeeperTeamsAgent` via `Microsoft.Agents.Hosting.AspNetCore` (`1.10.90`) at `POST /api/messages` — intake & status only (stages proposals with `sourceChannel: "teams"` and replies with `keeper-web` review link; zero Docket writes; fail-closed auth with explicit dev/test emulator support).
+  - **Verification:** `dotnet test src/stack-azure/Keeper.sln` — **26/26 passed**; `dotnet test src/docket-azure/Docket.sln` — **180/180 passed** (zero changes to `docket-azure`).
+- **Phase 5 — Live Azure AI Foundry Evals, Full-Stack E2E & Tooling:**
+  - Updated `start-dev.ps1` with `-KeeperStack portable|azure`, plus `src/stack-azure/README.md`, `RUNNING.md`, and `README.md`.
+  - **Live Azure AI Foundry (`gpt-4o`) extraction evals (`src/core/evals/run_evals.py --target http --url http://127.0.0.1:3002`):**
+    - `bridge_meeting_1`: recall `1.0`, precision `1.0`, owners `4/4`, owner types `4/4`, dates `4/4`, grounded quotes `4/4`, forbidden `[]`.
+    - `bridge_meeting_2`: recall `1.0`, precision `1.0`, owners `2/2`, owner types `2/2`, dates `2/2`, grounded quotes `2/2`, forbidden `[]` *(vs. Goal Line 1 `claude-sonnet-4-6` recall `1.0` / precision `0.5`)*.
+    - `date_and_role_edge_cases`: recall `1.0`, precision `1.0`, owners `1/1`, owner types `1/1`, dates `1/1`, grounded quotes `1/1`, forbidden `[]`.
+  - **Live full-stack swap & capture E2E (`keeper-web :3001` → `stack-azure :3002` → `docket-azure :57526`):** **31/31** swap checks + **14/14** live Teams `/api/messages` (`gpt-4o`) → `keeper-web` review → `422` unresolved-owner gate → commit → provenance note → What's New checks passed with **zero changes to `keeper-web` UI or `docket-azure`**.
+
+### What comes next
+- Begin `INT-004` (Goal Line 2, Part 2): **Docket — Portable Stack** in Python against `docket-openapi.yaml`.
+- Draft Goal Line 2 blog post covering Microsoft Agent Framework (`1.29.0`), M365 Agents SDK (`1.10.90`), the `.NET 10` runtime split across ADR-002's REST boundary, and the live `2026-02-29` self-correction catch.
+
+---
+

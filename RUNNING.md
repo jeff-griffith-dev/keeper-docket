@@ -1,10 +1,15 @@
-# Running Keeper / Docket Locally (Goal Line 1)
+# Running Keeper / Docket Locally
 
 ## Quick Start (one command on Windows)
 
 ```powershell
 cd C:\Projects\4Minitiz\Repo
+
+# Goal Line 1 — Portable Keeper (Python/Flask + Anthropic Claude on :3000)
 .\start-dev.ps1
+
+# Goal Line 2 — Azure Keeper (.NET 10 + Microsoft Agent Framework + Azure OpenAI on :3002)
+.\start-dev.ps1 -KeeperStack azure
 ```
 
 That launches three titled PowerShell windows:
@@ -12,8 +17,9 @@ That launches three titled PowerShell windows:
 | Service | URL | Purpose |
 |---|---|---|
 | **Docket API** | `https://localhost:57526` (Scalar docs: `/scalar/v1`) | Commitment store & REST API |
-| **Keeper** | `http://localhost:3000` (`/health`) | Transcript extraction, SQLite staging & Slack intake |
-| **keeper-web** | `http://localhost:3001` | Browser UI & Review Console |
+| **Keeper (Portable)** | `http://localhost:3000` (`/health`) | Python transcript extraction, SQLite staging & Slack intake |
+| **Keeper (Azure)** | `http://localhost:3002` (`/health`, `/scalar/v1`, `/api/messages`) | .NET 10 Agent Framework extraction, SQLite staging & Teams intake |
+| **keeper-web** | `http://localhost:3001` | Browser UI & Review Console (works with either Keeper stack with zero UI edits) |
 
 Start in the browser at **http://127.0.0.1:3001/app/attention** (**What's New** Daily Start) or jump straight to **http://127.0.0.1:3001/app/review** to submit/review a transcript. Use the topbar **`as <User>`** selector to switch between real Docket users in local development (`X-Dev-User-Id`).
 
@@ -42,6 +48,15 @@ Required `.env` keys:
 - `KEEPER_STAGING_DB=keeper-staging.db`
 - `SLACK_BOT_TOKEN` & `SLACK_SIGNING_SECRET` — optional; leave blank if submitting transcripts only via `keeper-web`
 
+### 2b. Keeper — Azure Stack (`src/stack-azure`)
+- Requires **.NET 10 SDK** (for `Microsoft.Agents.AI` `1.29.0`).
+- Copy `src\stack-azure\env.template` to `src\stack-azure\.env` and configure:
+  - `AZURE_OPENAI_ENDPOINT` — Azure OpenAI / Azure AI Foundry resource endpoint
+  - `AZURE_OPENAI_DEPLOYMENT` — deployed model name
+  - `AZURE_OPENAI_API_KEY` — optional (omit to use `DefaultAzureCredential` via `az login` / Managed Identity)
+  - `DOCKET_BASE_URL=https://localhost:57526`, `DOCKET_SSL_VERIFY=false` *(local dev only)*
+- See **[src/stack-azure/README.md](src/stack-azure/README.md)** for full details and local Teams `/api/messages` testing.
+
 ### 3. keeper-web (`src/keeper-web/server`)
 ```powershell
 cd src\keeper-web\server
@@ -63,11 +78,16 @@ Required `.env` keys:
 # Docket (180 tests)
 dotnet test src\docket-azure\Docket.sln --verbosity minimal
 
-# Keeper unit tests (18 tests — capture + What's New briefing/watches/reminders)
+# Keeper — Portable unit tests (18 tests)
 src\keeper-portable\.venv\Scripts\python.exe -m unittest discover -s src\keeper-portable\tests -v
 
-# Extraction evals (uses ANTHROPIC_API_KEY)
-src\keeper-portable\.venv\Scripts\python.exe src\keeper-portable\evals\run_evals.py
+# Keeper — Azure unit & integration tests (25 tests)
+dotnet test src\stack-azure\Keeper.sln --verbosity minimal
+
+# Shared extraction evals (src/core/evals/run_evals.py)
+python src\core\evals\run_evals.py --dry-run
+src\keeper-portable\.venv\Scripts\python.exe src\core\evals\run_evals.py --target portable
+python src\core\evals\run_evals.py --target http --url http://localhost:3002   # against Azure Keeper
 ```
 
 ---

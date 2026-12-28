@@ -11,7 +11,7 @@ from typing import Any
 
 from keeper.schema import parse_meeting_date_from_transcript, validate_extraction
 
-PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "extract_commitments.v1.md"
+PROMPT_PATH = Path(__file__).resolve().parents[3] / "core" / "prompts" / "extract_commitments.v1.md"
 DEFAULT_MODEL = "claude-sonnet-4-6"
 
 

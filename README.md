@@ -78,11 +78,11 @@ keeper-docket/
 │   ├── 03-blog-drafts/              ← markdown source for blog posts
 │   └── 04-intents/                  ← intents & plans (AI-native SDLC)
 ├── src/
-│   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (167 tests)
-│   ├── keeper-portable/             ← Python Slack Bolt + Flask + Anthropic API agent
+│   ├── core/                        ← shared stack-neutral prompts, JSON schemas & multi-target evals
+│   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (180 tests)
+│   ├── keeper-portable/             ← Python Slack Bolt + Flask + Anthropic API agent (18 tests)
 │   ├── keeper-web/                  ← Flask proxy + HTML/HTMX browser review console
-│   ├── core/                        ← placeholder README only
-│   └── stack-azure/                 ← placeholder README only (Goal Line 2)
+│   └── stack-azure/                 ← .NET 10 Microsoft Agent Framework + M365 Agents SDK (26 tests)
 └── archive/
     └── 4minitz-reference/           ← preserved reference from original project
 ```
@@ -98,7 +98,8 @@ keeper-docket/
 | Docket REST API (`src/docket-azure`) | ✅ Ready | 180/180 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant, dev `X-Dev-User-Id` |
 | Keeper — Portable (`src/keeper-portable`) | ✅ Ready | 18/18 unit tests + live evals passing (`claude-sonnet-4-6`); staging + deterministic `/whats-new` briefing API |
 | `keeper-web` (`src/keeper-web`) | ✅ Ready | "What's New" Daily Start (`/app/attention`), Watch/Remind, dev user switcher, `/app/review` console |
-| Keeper — Azure Stack (`src/stack-azure`) | 🔜 Goal Line 2 | Next up — built against the same specs, evals, and `whats_new.v1` contract |
+| Keeper — Azure Stack (`src/stack-azure`) | ✅ Ready | .NET 10 + Microsoft Agent Framework (`1.29.0`) + M365 Agents SDK (`1.10.90`); 26/26 tests, live Foundry `gpt-4o` evals (`1.0`/`1.0`), and 45/45 live swap & Teams→Commit E2E checks passing |
+| Docket — Portable (`src/docket-portable`) | 🔜 Goal Line 2 (`INT-004`) | Next up — Python Docket built against `docket-openapi.yaml` |
 
 **Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for ports, setup, tests, and troubleshooting.
 
@@ -113,9 +114,9 @@ This table reflects what actually exists in this repository right now. It is upd
 
 | | Target Azure Stack | Target Portable Stack |
 |---|---|---|
-| Language | C# / .NET 9 | Python 3.12 |
-| Channel interface | Azure Bot Framework → Teams | Slack Bolt SDK |
-| AI layer | Microsoft Agent Framework (ADR-004) | Anthropic API (currently implemented) |
+| Language | C# / .NET 9 (`docket-azure`) & .NET 10 (`stack-azure`) | Python 3.12+ |
+| Channel interface | Microsoft 365 Agents SDK → Teams (`POST /api/messages`) | Slack Bolt SDK (`POST /slack/events`) |
+| AI layer | Microsoft Agent Framework (`1.29.0`) + Azure OpenAI (ADR-004) | Anthropic API (currently implemented) |
 | Database | Azure SQL + EF Core (SQLite in dev) | PostgreSQL |
 | Review surface | Keeper (`keeper-web`) | Keeper (`keeper-web`) |
 

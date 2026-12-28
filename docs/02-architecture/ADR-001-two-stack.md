@@ -74,3 +74,8 @@ Rejected at this time. Two is enough to prove the claim without diluting the imp
 ## Amendments
 
 **2026-02-22** — AI layer updated from "Azure OpenAI + Semantic Kernel" to "Microsoft Agent Framework" following research into current Microsoft AI tooling positioning. Semantic Kernel reference moved to [ADR-004](ADR-004-ai-orchestration.md) where the tradeoff is documented in full.
+
+**2026-12-28 (`INT-003`)** — Three practical updates discovered while implementing `src/stack-azure`:
+1. **Runtime target (`.NET 10` for `stack-azure`):** `Microsoft.Agents.AI` `1.29.0` pulls `Microsoft.Extensions.*` `11.0.0`, which dropped `.NET 9` support in favor of `.NET 10` (LTS). `src/stack-azure` targets `net10.0` while `src/docket-azure` remains untouched on `net9.0`, proving independent runtime versioning across the ADR-002 REST boundary.
+2. **Bot interface (`Microsoft 365 Agents SDK`):** Legacy `Microsoft.Bot.Builder.Integration.AspNet.Core` (Bot Framework SDK v4) was deprecated and superseded by `Microsoft.Agents.Hosting.AspNetCore` (`1.10.90`), which maps `POST /api/messages` natively with `System.Text.Json` and fail-closed authorization.
+3. **Shared `src/core/`:** Promoted canonical prompts, schemas (`extract_commitments.v1`, `whats_new.v1`), and the multi-target eval suite (`run_evals.py --target portable|http`) into `src/core/` so both Keeper stacks share one source of truth.

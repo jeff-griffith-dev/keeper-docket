@@ -16,7 +16,7 @@ from keeper.briefing import build_briefing, classify_urgency, parse_iso_utc
 from keeper.staging import StagingStore
 from run import create_flask_app
 
-SCHEMA_PATH = ROOT / "prompts" / "whats_new.v1.schema.json"
+SCHEMA_PATH = ROOT.parent / "core" / "prompts" / "whats_new.v1.schema.json"
 
 
 class FakeBriefingDocketClient:
@@ -287,8 +287,8 @@ class BriefingLogicTests(unittest.TestCase):
             self.assertTrue(res["watching"][0]["hasUpdate"])
             self.assertEqual(res["watching"][0]["ownerName"], "Joe Rivera")
 
-            # After Mark Caught Up (ack at now + 1min), newCount drops to 0
-            store.ack_briefing("u-priya", at="2026-12-28T00:00:00+00:00")
+            # After Mark Caught Up (ack after all fixture & proposal timestamps), newCount drops to 0
+            store.ack_briefing("u-priya", at="2099-01-01T00:00:00+00:00")
             res_after = build_briefing(
                 "u-priya",
                 store=store,

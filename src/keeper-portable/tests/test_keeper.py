@@ -8,8 +8,10 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CORE_ROOT = ROOT.parent / "core"
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(CORE_ROOT))
 
 from evals.run_evals import score_fixture
 from keeper import claude, commit, reconcile
@@ -341,8 +343,8 @@ class CommitAndApiTests(unittest.TestCase):
 
 class EvalScorerTests(unittest.TestCase):
     def test_scorer_passes_on_reference_bridge_meeting_1(self):
-        txt = (ROOT / "evals" / "fixtures" / "bridge_meeting_1.txt").read_text(encoding="utf-8")
-        exp = json.loads((ROOT / "evals" / "fixtures" / "bridge_meeting_1.expected.json").read_text(encoding="utf-8"))
+        txt = (CORE_ROOT / "evals" / "fixtures" / "bridge_meeting_1.txt").read_text(encoding="utf-8")
+        exp = json.loads((CORE_ROOT / "evals" / "fixtures" / "bridge_meeting_1.expected.json").read_text(encoding="utf-8"))
         ref = {
             "meeting_name": "Bridge Project Kickoff",
             "meeting_date": "2026-02-26",

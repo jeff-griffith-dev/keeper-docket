@@ -113,4 +113,8 @@ This is the known cost of working at a high abstraction level. It is accepted de
 
 ## Amendments
 
-*None yet. When the abstraction layer costs more than it saves, the descent to Semantic Kernel will be recorded here.*
+**2026-12-28 (`INT-003`)** — Implemented `AzureAgentCommitmentExtractor` in `src/stack-azure/` on GA **Microsoft Agent Framework** (`Microsoft.Agents.AI` `1.29.0`, `Microsoft.Agents.AI.OpenAI` `1.29.0`, `Azure.AI.OpenAI` `2.1.0`, `Azure.Identity` `1.13.2`).
+- `AzureOpenAIClient` (classic resource URLs) and `OpenAIClient` (Azure AI Foundry `/openai/v1/` endpoints) → `.GetChatClient(deployment).AsIChatClient()` → `ChatClientAgent` with `ChatClientAgentOptions.ChatOptions` (`Instructions` loaded from `src/core/prompts/extract_commitments.v1.md`, `ResponseFormat = ChatResponseFormat.Json`, `Temperature = 0f`) worked cleanly with **no descent to Semantic Kernel needed**.
+- Added a single validation-feedback self-correction turn inside `AzureAgentCommitmentExtractor` after live testing caught `gpt-4o` occasionally emitting `2026-02-29` (non-leap year) for `"end of month"` in February 2026.
+- Injecting `IChatClient` directly into `AzureAgentCommitmentExtractor` allowed unit testing the real `ChatClientAgent` execution path in `Keeper.Tests` without live Azure credentials.
+- `Microsoft.Agents.AI` `1.29.0` requires `net10.0` for native TFM support without `Microsoft.Extensions.* 11.0.0` compatibility warnings.
