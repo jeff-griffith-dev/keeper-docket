@@ -76,7 +76,8 @@ keeper-docket/
 │   ├── 01-spec/                     ← feature spec, domain model, OpenAPI spec
 │   ├── 02-architecture/             ← Architecture Decision Records (ADRs 001–008)
 │   ├── 03-blog-drafts/              ← markdown source for blog posts
-│   └── 04-intents/                  ← intents & plans (AI-native SDLC)
+│   ├── 04-intents/                  ← intents & plans (AI-native SDLC)
+│   └── 05-deployment/               ← Azure & AWS cloud installation guides
 ├── src/
 │   ├── core/                        ← shared stack-neutral prompts, JSON schemas & multi-target evals
 │   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (180 tests)
@@ -102,7 +103,7 @@ keeper-docket/
 | Keeper — Azure Stack (`src/stack-azure`) | ✅ Ready | .NET 10 + Microsoft Agent Framework (`1.29.0`) + M365 Agents SDK (`1.10.90`); 26/26 tests, live Foundry `gpt-4o` evals (`1.0`/`1.0`), and 45/45 live swap & Teams→Commit E2E checks passing |
 | Docket — Portable (`src/docket-portable`) | ✅ Ready | Python FastAPI + SQLAlchemy 2.0; all 26 OpenAPI paths, 12/12 pytest, live PostgreSQL 16 verified, 2×2 stack interop E2E passing |
 
-**Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for ports, setup, tests, and troubleshooting.
+**Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for local setup, tests, and troubleshooting, or **[docs/05-deployment/](docs/05-deployment/README.md)** for step-by-step **[Azure](docs/05-deployment/install-azure.md)** and **[AWS](docs/05-deployment/install-aws.md)** cloud installation instructions.
 
 This table reflects what actually exists in this repository right now. It is updated with each milestone. If something says pending, it does not exist yet.
 

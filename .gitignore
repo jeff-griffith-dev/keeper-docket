@@ -74,6 +74,7 @@ src/Docket.Api/*.db-wal
 appsettings.Production.json
 appsettings.Staging.json
 secrets.json
+private/
 
 ## Python
 __*__

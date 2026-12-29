@@ -1,0 +1,91 @@
+# Portable Stack (Docket Portable + Keeper Portable + keeper-web)
+# Works on AWS EC2 (with Amazon RDS PostgreSQL 16 OR bundled local Postgres) or any Docker host.
+#
+# Quick start with bundled PostgreSQL 16:
+#   docker compose -f docker-compose.portable.yml --profile local-db up -d --build
+#
+# With Amazon RDS PostgreSQL 16 (set DATABASE_URL in .env):
+#   docker compose -f docker-compose.portable.yml up -d --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-docket}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docket}
+      POSTGRES_DB: ${POSTGRES_DB:-docket}
+    volumes:
+      - docket_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-docket} -d ${POSTGRES_DB:-docket}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  docket-portable:
+    build:
+      context: .
+      dockerfile: src/docket-portable/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://docket:docket@postgres:5432/docket}
+      DOCKET_ENV: ${DOCKET_ENV:-Development}
+      DOCKET_STUB_USER_ID: ${DOCKET_STUB_USER_ID:-00000000-0000-0000-0000-000000000001}
+      PORT: "57528"
+    volumes:
+      - docket_data:/data
+    ports:
+      - "127.0.0.1:57528:57528"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:57528/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  keeper-portable:
+    build:
+      context: .
+      dockerfile: src/keeper-portable/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      docket-portable:
+        condition: service_healthy
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Set ANTHROPIC_API_KEY in .env}
+      KEEPER_MODEL: ${KEEPER_MODEL:-claude-sonnet-4-6}
+      DOCKET_BASE_URL: http://docket-portable:57528
+      DOCKET_SSL_VERIFY: "false"
+      DOCKET_STUB_USER_ID: ${DOCKET_STUB_USER_ID:-00000000-0000-0000-0000-000000000001}
+      KEEPER_WEB_URL: ${KEEPER_WEB_URL:-http://localhost:3001}
+      KEEPER_STAGING_DB: /data/keeper-staging.db
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+    volumes:
+      - keeper_data:/data
+    ports:
+      - "3000:3000"
+
+  keeper-web:
+    build:
+      context: .
+      dockerfile: src/keeper-web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      docket-portable:
+        condition: service_healthy
+      keeper-portable:
+        condition: service_started
+    environment:
+      DOCKET_BASE_URL: http://docket-portable:57528
+      DOCKET_SSL_VERIFY: "false"
+      KEEPER_BASE_URL: http://keeper-portable:3000
+      PORT: "3001"
+    ports:
+      - "3001:3001"
+
+volumes:
+  docket_pg_data:
+  docket_data:
+  keeper_data:

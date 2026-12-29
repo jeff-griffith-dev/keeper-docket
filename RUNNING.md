@@ -1,5 +1,7 @@
 # Running Keeper / Docket Locally
 
+> **Deploying to the cloud?** See **[docs/05-deployment/](docs/05-deployment/README.md)** for step-by-step **[Azure](docs/05-deployment/install-azure.md)** (Container Apps + Azure SQL + Foundry) and **[AWS](docs/05-deployment/install-aws.md)** (EC2 Docker Compose + RDS PostgreSQL 16) installation instructions.
+
 ## Quick Start (one command on Windows)
 
 ```powershell

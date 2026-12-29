@@ -1,0 +1,15 @@
+.git/
+.vs/
+archive/
+docs/
+private/
+**/bin/
+**/obj/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.env
+*.log
