@@ -38,6 +38,8 @@ Internet (HTTP :3001 or HTTPS via ALB/Caddy)
 
 ## Step 1 — Create Security Groups
 
+> **PowerShell tip:** Run all steps in the **same** PowerShell terminal (or if you split steps into separate `.ps1` files, dot-source them with `. .\AWS-Step1.ps1` so variables persist across scripts).
+
 Run in **PowerShell** (or create the two Security Groups in **EC2 → Security Groups**):
 
 ```powershell
@@ -81,6 +83,8 @@ aws ec2 authorize-security-group-ingress `
 Create a Free-Tier-eligible `db.t4g.micro` PostgreSQL 16 instance:
 
 ```powershell
+$REGION  = "us-east-2"
+$RDS_SG  = aws ec2 describe-security-groups --region $REGION --filters "Name=group-name,Values=keeper-docket-rds-sg" --query "SecurityGroups[0].GroupId" --output text
 $DB_ID   = "docket-portable-test"
 $DB_USER = "docket"
 $DB_PASS = "ChangeMeStrongPass2026"   # Alphanumeric only avoids URL-encoding hassles
@@ -116,6 +120,8 @@ Write-Host "RDS Endpoint: $RDS_HOST"
 Launch an **Ubuntu 24.04 LTS** `t3.small` instance (2 vCPU / 2 GB RAM — comfortable for building and running all 3 Python containers):
 
 ```powershell
+$REGION   = "us-east-2"
+$EC2_SG   = aws ec2 describe-security-groups --region $REGION --filters "Name=group-name,Values=keeper-docket-ec2-sg" --query "SecurityGroups[0].GroupId" --output text
 $KEY_NAME = "<your-aws-keypair-name>"
 $AMI_ID   = aws ssm get-parameter `
   --region $REGION `
