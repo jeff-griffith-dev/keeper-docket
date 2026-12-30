@@ -59,6 +59,7 @@ def test_action_item_state_machine_labels_and_finalized_immutability(client, stu
     assert client.patch(f"/action-items/{ai['id']}", json={"status": "Open"}).status_code == 409
 
     # Finalize -> mutations rejected with 409 MINUTES_FINALIZED
+    assert client.post(f"/minutes/{m['id']}/attendees", json={"userId": stub_user_id}).status_code == 201
     assert client.post(f"/minutes/{m['id']}/finalize", json={}).status_code == 200
     assert client.patch(f"/action-items/{ai['id']}", json={"title": "Late edit"}).status_code == 409
     assert client.post(f"/minutes/{m['id']}/topics", json={"title": "Late topic"}).status_code == 409
@@ -79,10 +80,12 @@ def test_multi_meeting_chain_order_and_archive_draft_gate(client, stub_user_id):
     assert arch_blocked.json()["title"] == "UNRESOLVED_DRAFTS_EXIST"
 
     # Finalize m1 -> create m2 -> abandon m2 -> create m3 -> finalize m3
+    assert client.post(f"/minutes/{m1['id']}/attendees", json={"userId": stub_user_id}).status_code == 201
     assert client.post(f"/minutes/{m1['id']}/finalize", json={}).status_code == 200
     m2 = client.post("/minutes", json={"seriesId": sid, "scheduledFor": "2026-03-08T12:00:00Z"}).json()
     assert client.post(f"/minutes/{m2['id']}/abandon", json={"note": "Holiday"}).status_code == 200
     m3 = client.post("/minutes", json={"seriesId": sid, "scheduledFor": "2026-03-15T12:00:00Z"}).json()
+    assert client.post(f"/minutes/{m3['id']}/attendees", json={"userId": stub_user_id}).status_code == 201
     assert client.post(f"/minutes/{m3['id']}/finalize", json={}).status_code == 200
 
     # Chain order matches m1 -> m2 -> m3

@@ -62,6 +62,10 @@ public class AbandonmentNoteRequiredException()
     : DocketException("ABANDONMENT_NOTE_REQUIRED",
         "A non-empty note is required when abandoning Minutes. The reason must be on record.");
 
+public class NoAttendeesException(Guid minutesId)
+    : DocketException("NO_ATTENDEES",
+        $"Minutes {minutesId} cannot be finalized without at least one recorded attendee. Record who attended or abandon/cancel the meeting.");
+
 public class DuplicateParticipantException(Guid userId, Guid seriesId)
     : DocketException("DUPLICATE_PARTICIPANT",
         $"User {userId} is already a participant in series {seriesId}.");

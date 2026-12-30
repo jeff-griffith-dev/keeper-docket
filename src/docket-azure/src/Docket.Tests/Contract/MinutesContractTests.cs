@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Docket.Api.Services;
 using FluentAssertions;
 using Xunit;
 
@@ -187,8 +188,19 @@ public class MinutesContractTests(ContractTestFactory factory)
     {
         var seriesId = await CreateSeriesAsync();
         var minutesId = await CreateMinutesAsync(seriesId);
+        await PostAsync($"/minutes/{minutesId}/attendees", new { userId = StubCurrentUserService.StubUserId });
         var response = await PostAsync($"/minutes/{minutesId}/finalize", new { });
         ShouldBeSuccess(response);
+    }
+
+    [Fact]
+    public async Task FinalizeMinutes_NoAttendees_Returns409()
+    {
+        var seriesId = await CreateSeriesAsync();
+        var minutesId = await CreateMinutesAsync(seriesId);
+        var response = await PostAsync($"/minutes/{minutesId}/finalize", new { });
+        ShouldBe(response, HttpStatusCode.Conflict,
+            "finalizing minutes with zero attendees must be rejected (ADR-010)");
     }
 
     [Fact]
@@ -203,6 +215,7 @@ public class MinutesContractTests(ContractTestFactory factory)
     {
         var seriesId = await CreateSeriesAsync();
         var minutesId = await CreateMinutesAsync(seriesId);
+        await PostAsync($"/minutes/{minutesId}/attendees", new { userId = StubCurrentUserService.StubUserId });
         await PostAsync($"/minutes/{minutesId}/finalize", new { });
         var response = await PostAsync($"/minutes/{minutesId}/finalize", new { });
         ShouldBe(response, HttpStatusCode.Conflict,
@@ -249,6 +262,7 @@ public class MinutesContractTests(ContractTestFactory factory)
     {
         var seriesId = await CreateSeriesAsync();
         var minutesId = await CreateMinutesAsync(seriesId);
+        await PostAsync($"/minutes/{minutesId}/attendees", new { userId = StubCurrentUserService.StubUserId });
         await PostAsync($"/minutes/{minutesId}/finalize", new { });
         var response = await PostAsync($"/minutes/{minutesId}/abandon", new
         {

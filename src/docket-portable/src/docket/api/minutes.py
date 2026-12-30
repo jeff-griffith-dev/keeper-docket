@@ -24,6 +24,7 @@ from docket.exceptions import (
     InvalidStatusTransitionException,
     MinutesAbandonedException,
     MinutesFinalizedException,
+    NoAttendeesException,
     NotFoundException,
     SeriesArchivedException,
     UnresolvedNonRecurringItemsException,
@@ -207,6 +208,18 @@ def finalize_minutes(
     minutes = load_minutes_with_series(minutes_id, db)
     ensure_moderator(minutes.series, current_user_id)
 
+    if minutes.status == "Finalized":
+        raise InvalidStatusTransitionException("Finalized", "Finalized")
+    if minutes.status == "Abandoned":
+        raise MinutesAbandonedException(minutes_id)
+
+    # ADR-010: cannot finalize a meeting with zero recorded attendees.
+    has_attendee = db.scalar(
+        select(MinutesAttendee.user_id).where(MinutesAttendee.minutes_id == minutes_id).limit(1)
+    )
+    if has_attendee is None:
+        raise NoAttendeesException(minutes_id)
+
     # ADR-006 (amended 2026-12-25): block Open or Deferred on non-Recurring topics
     blocking_ids = list(
         db.scalars(
@@ -221,11 +234,6 @@ def finalize_minutes(
     )
     if blocking_ids:
         raise UnresolvedNonRecurringItemsException(minutes_id, blocking_ids)
-
-    if minutes.status == "Finalized":
-        raise InvalidStatusTransitionException("Finalized", "Finalized")
-    if minutes.status == "Abandoned":
-        raise MinutesAbandonedException(minutes_id)
 
     now = utc_now()
     minutes.status = "Finalized"
@@ -329,6 +337,19 @@ def add_attendee(
 
     attendee = MinutesAttendee(minutes_id=minutes_id, user_id=request.userId)
     db.add(attendee)
+
+    # ADR-010: sync assignedInAbsentia = False for items owned by this attendee in this draft
+    owned_items = db.scalars(
+        select(ActionItem)
+        .join(Topic, ActionItem.topic_id == Topic.id)
+        .where(Topic.minutes_id == minutes_id, ActionItem.responsible_id == request.userId)
+    ).all()
+    now = utc_now()
+    for item in owned_items:
+        if item.assigned_in_absentia:
+            item.assigned_in_absentia = False
+            item.updated_at = now
+
     db.commit()
 
     user = db.get(User, request.userId)
@@ -358,5 +379,18 @@ def remove_attendee(
         raise NotFoundException("MinutesAttendee", user_id)
 
     db.delete(attendee)
+
+    # ADR-010: sync assignedInAbsentia = True for items owned by this removed attendee in this draft
+    owned_items = db.scalars(
+        select(ActionItem)
+        .join(Topic, ActionItem.topic_id == Topic.id)
+        .where(Topic.minutes_id == minutes_id, ActionItem.responsible_id == user_id)
+    ).all()
+    now = utc_now()
+    for item in owned_items:
+        if not item.assigned_in_absentia:
+            item.assigned_in_absentia = True
+            item.updated_at = now
+
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

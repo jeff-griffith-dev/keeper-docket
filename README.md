@@ -74,16 +74,17 @@ keeper-docket/
 ├── docs/
 │   ├── 00-archaeology/              ← 4Minitz codebase analysis
 │   ├── 01-spec/                     ← feature spec, domain model, OpenAPI spec
-│   ├── 02-architecture/             ← Architecture Decision Records (ADRs 001–008)
+│   ├── 02-architecture/             ← Architecture Decision Records (ADRs 001–010)
 │   ├── 03-blog-drafts/              ← markdown source for blog posts
 │   ├── 04-intents/                  ← intents & plans (AI-native SDLC)
 │   └── 05-deployment/               ← Azure & AWS cloud installation guides
+├── .agents/skills/appwalk/          ← reusable Appwalk multi-persona QA skill & runner
 ├── src/
 │   ├── core/                        ← shared stack-neutral prompts, JSON schemas & multi-target evals
-│   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (180 tests)
-│   ├── docket-portable/             ← Python FastAPI + SQLAlchemy 2.0 (SQLite/PostgreSQL, 12 pytest)
+│   ├── docket-azure/                ← .NET 9 Minimal API + EF Core + xUnit (185 tests)
+│   ├── docket-portable/             ← Python FastAPI + SQLAlchemy 2.0 (SQLite/PostgreSQL, 13 pytest)
 │   ├── keeper-portable/             ← Python Slack Bolt + Flask + Anthropic API agent (18 tests)
-│   ├── keeper-web/                  ← Flask proxy + HTML/HTMX browser review console
+│   ├── keeper-web/                  ← Flask proxy + responsive HTML/HTMX browser review console
 │   └── stack-azure/                 ← .NET 10 Microsoft Agent Framework + M365 Agents SDK (26 tests)
 └── archive/
     └── 4minitz-reference/           ← preserved reference from original project
@@ -96,12 +97,12 @@ keeper-docket/
 | Component | Status | Notes |
 |---|---|---|
 | Repo structure & archaeology | ✅ Complete | 4Minitz reviewed and documented |
-| Specs & ADRs (001–008) | ✅ Up to date | Amended 2026-12-25 (ADR-006, 007, 008) |
-| Docket REST API (`src/docket-azure`) | ✅ Ready | 180/180 tests passing; `GET /users`, `AddAttendee` fix, `Adhoc → Recurring` invariant, dev `X-Dev-User-Id` |
+| Specs & ADRs (001–010) | ✅ Up to date | Amended 2026-12-30 (ADR-009 post-finalization completion, ADR-010 attendance gate & sync) |
+| Docket REST API (`src/docket-azure`) | ✅ Ready | 185/185 tests passing; ADR-006/007/009/010 invariants, dev `X-Dev-User-Id` |
 | Keeper — Portable (`src/keeper-portable`) | ✅ Ready | 18/18 unit tests + live evals passing (`claude-sonnet-4-6`); staging + deterministic `/whats-new` briefing API |
-| `keeper-web` (`src/keeper-web`) | ✅ Ready | "What's New" Daily Start (`/app/attention`), Watch/Remind, dev user switcher, `/app/review` console |
+| `keeper-web` (`src/keeper-web`) | ✅ Ready | Responsive mobile/tablet drawer, in-page modals, "What's New" (`/app/attention`), Watch/Remind, attendance & date controls, `/app/review`; verified clean on 7-persona Appwalk QA sweep |
 | Keeper — Azure Stack (`src/stack-azure`) | ✅ Ready | .NET 10 + Microsoft Agent Framework (`1.29.0`) + M365 Agents SDK (`1.10.90`); 26/26 tests, live Foundry `gpt-4o` evals (`1.0`/`1.0`), and 45/45 live swap & Teams→Commit E2E checks passing |
-| Docket — Portable (`src/docket-portable`) | ✅ Ready | Python FastAPI + SQLAlchemy 2.0; all 26 OpenAPI paths, 12/12 pytest, live PostgreSQL 16 verified, 2×2 stack interop E2E passing |
+| Docket — Portable (`src/docket-portable`) | ✅ Ready | Python FastAPI + SQLAlchemy 2.0; all 26 OpenAPI paths, 13/13 pytest, ADR-009/010 parity, live PostgreSQL 16 verified, 2×2 stack interop E2E passing |
 
 **Quick start:** run `.\start-dev.ps1` on Windows — see [RUNNING.md](RUNNING.md) for local setup, tests, and troubleshooting, or **[docs/05-deployment/](docs/05-deployment/README.md)** for step-by-step **[Azure](docs/05-deployment/install-azure.md)** and **[AWS](docs/05-deployment/install-aws.md)** cloud installation instructions.
 

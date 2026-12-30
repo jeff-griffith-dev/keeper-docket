@@ -237,3 +237,30 @@ Building both Keeper and Docket twice from the same domain model, OpenAPI spec, 
 
 ---
 
+## [2026-12-30] — Appwalk Persona QA Fixes, Appwalk Skill, `ADR-009` & `ADR-010`
+
+### What happened
+- **ADR-009 & ADR-010 Spec Amendments (`docs/01-spec/`, `docs/02-architecture/`):**
+  - Added [ADR-009: Post-Finalization Task Completion](docs/02-architecture/ADR-009-post-finalization-task-completion.md): finalized `Minutes` lock commitment definitions (`title`, `dueDate`, `priority`, `isRecurring`, `sourceActionItemId`, `defer`/`reopen` → `409 MINUTES_FINALIZED`), while allowing status-only `Open → Done` completion (`PATCH /action-items/{id}` with `{ "status": "done" }`) between meetings.
+  - Added [ADR-010: Attendance Finalization Gate and Bidirectional `assignedInAbsentia` Sync](docs/02-architecture/ADR-010-attendance-finalization-gate-and-in-absentia-sync.md): draft Minutes start with `0` attendees (pre-meeting agenda pattern from 4Minitz); `POST /minutes/{id}/finalize` requires ≥1 recorded attendee (`409 NO_ATTENDEES`); `POST`/`DELETE /minutes/{id}/attendees` synchronize `assignedInAbsentia` in both directions for all ActionItems owned by that user in that draft.
+  - Updated `docket-domain-model.md` and `docket-openapi.yaml`, and implemented identically in both **Docket — Azure** (`src/docket-azure`, +5 tests) and **Docket — Portable** (`src/docket-portable`, +1 test + ADR-010 assertions) to preserve two-stack parity.
+- **`keeper-web` QA Fixes (`src/keeper-web/src/`):**
+  - **Attendance, Date & Abandon Controls (`minutes.html`, `series.html`):** Clickable attendee/absent toggle pills on Draft meetings (`POST`/`DELETE /api/minutes/{id}/attendees`), Draft-only `✎ change date` button (`PATCH /api/minutes/{id}`), `Cancel / Abandon` labeling + displaying `abandonmentNote` in the abandoned banner, and clear `NO_ATTENDEES` finalization alerts.
+  - **Timezones & Dates:** `attention.html` now sends `?today=<local YYYY-MM-DD>` to `/keeper/whats-new`; `series.html`, `minutes.html`, and `item.html` use timezone-safe calendar date parsing and strict calendar `YYYY-MM-DD` validation; Cancel on due-date prompt aborts item creation cleanly; non-current years are displayed on dates; past reminder dates are rejected.
+  - **Reminders & Snooze:** `+1d`/`+3d` snooze counts from `max(today, current remindOn)` instead of today; marking an item Done auto-dismisses its active reminder and suppresses red overdue styling on completed items.
+  - **Minutes & Series UX:** Separated `done` vs. `deferred` vs. `abandoned` counts (no longer counting deferred items as `resolved`); preserved expanded topics when adding/updating items; wired `next →` navigation; fixed abandoned banner copy; removed racy `setTimeout(loadAllMinutesCounts, 500)` and offline empty-state masking on `series.html`; wired `/app/series?new=1` from sidebar `+ New Series`; enabled `✓ done` (while hiding `defer`) on finalized items with plain-English error parsing.
+  - **Reliability & Accessibility:** Added in-flight double-click guards on Add Note and Save Reminder, modal focus restoration, semantic `<h1>` titles on `minutes.html` and `item.html`, keyboard `Tab`/`Enter` row navigation, and touch-visible action controls (`@media (hover: none)` + `:focus-within`).
+  - **Mobile Responsive Layout (`keeper-user.js` + all 5 pages):** Added a collapsible slide-out navigation drawer (`☰`) for viewports `<= 900px` (phones and portrait tablets), compact wrapping topbar/breadcrumbs, and wrapped flex/stacked cards across `attention.html`, `series.html`, `minutes.html`, `item.html`, and `review.html` so titles, names, and action buttons stay visible with zero horizontal overflow at `393px`, `402px`, `820px`, and `1280px`.
+  - **In-Page Modals & Inline Due Date (`keeper-user.js` + all 5 pages):** Added shared accessible `KeeperUser.openDialog(...)` and replaced every remaining `window.prompt()` and `window.confirm()` across `series.html`, `minutes.html`, `item.html`, and `review.html`, plus replaced the inline due-date prompt in `minutes.html` with an `<input type="date">` beside `Add action item…` and added row-removal focus restoration in `attention.html`.
+- **Appwalk Skill (`.agents/skills/appwalk/`) & Verification:**
+  - Added reusable workspace skill with `SKILL.md`, 31-persona reference (`references/personas.md`), 7-persona `keeper-web` QA config (`examples/keeper-qa.config.yaml`), and Windows PowerShell runner (`scripts/run-keeper-appwalk.ps1`).
+  - **Verification:** `docket-azure` **185/185**, `docket-portable` **13/13**, `keeper-portable` **18/18**, `stack-azure` **26/26**; full 7-persona Appwalk QA sweep (`noah`, `audrey`, `theo`, `tara`, `mia`, `kai`, `freddie` — 635 requests / 42 endpoints) passed with **0 confirmed problems**, **0 real bugs**, and **9 replay-confirmed Playwright tests**.
+- **Blog & Community Drafts (`docs/03-blog-drafts/`):**
+  - Added [post-08-persona-qa-with-appwalk.md](docs/03-blog-drafts/post-08-persona-qa-with-appwalk.md) and [ai-lounge-appwalk-qa.md](docs/03-blog-drafts/ai-lounge-appwalk-qa.md).
+
+### Why
+A 7-persona Appwalk QA run surfaced subtle real-world bugs (UTC/local date drift, backward snoozing, racy 500ms count loading, deferred-as-resolved counts, double-click duplicate notes, keyboard/touch gaps) and highlighted that locking `Open → Done` on finalized minutes conflated meeting-record immutability with task lifecycle.
+
+---
+
+

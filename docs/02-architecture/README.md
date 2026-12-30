@@ -12,3 +12,5 @@ Architecture Decision Records (ADRs) capturing key design choices and amendments
 | [ADR-006](ADR-006-open-items-non-recurring-topics-at-finalization.md) | Behavior of Open Action Items on Non-Recurring Topics at Finalization | Accepted (Amended 2026-12-25) |
 | [ADR-007](ADR-007-user-lookup-and-source-action-item-id.md) | User Lookup (`GET /users`) and `sourceActionItemId` on Write Endpoints | Accepted |
 | [ADR-008](ADR-008-channels-vs-keeper-review-boundary.md) | Channels vs. Keeper Review Boundary (No Write Before Confirmation) | Accepted |
+| [ADR-009](ADR-009-post-finalization-task-completion.md) | Post-Finalization Task Completion (`Open → Done` Between Meetings) | Accepted |
+| [ADR-010](ADR-010-attendance-finalization-gate-and-in-absentia-sync.md) | Attendance Finalization Gate and Bidirectional `assignedInAbsentia` Sync | Accepted |

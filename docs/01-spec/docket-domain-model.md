@@ -172,8 +172,15 @@ draft ──► abandoned  (moderator-initiated, requires abandonmentNote, perma
 Both `finalized` and `abandoned` are terminal. A Minutes record is never deleted —
 its existence tells a story even if that story is "this meeting was forgotten."
 
-Finalization is irreversible. A finalized Minutes record is immutable — no edits
-to any child Topic, InfoItem, or ActionItem are permitted after finalization.
+Finalization is irreversible. A finalized Minutes record locks the meeting
+structure and **commitment definitions** — no edits to child Topics, InfoItems,
+or ActionItem definitions (`title`, `dueDate`, `priority`, `isRecurring`,
+`sourceActionItemId`, or `defer`/`reopen`) are permitted after finalization.
+Two post-meeting progress operations remain permitted on a finalized Minutes
+record because task execution lives between meetings (see ADR-009):
+- Appending `post-meeting` `ActionItemNote` entries.
+- Marking an `open` `ActionItem` as `done` (status-only transition).
+
 Immutability is enforced at the application layer.
 
 **Abandonment:** A draft Minutes is abandoned when the moderator explicitly
@@ -214,13 +221,26 @@ Unpinned notes stay with the Minutes they were written on.
 **Absent participants:** Minutes does not have an `absentees` column. Absence is
 derived: a User who is an `invited` or `moderator` SeriesParticipant but not listed
 in a `MinutesAttendee` record for this Minutes instance is considered absent.
+Because draft Minutes are created before the meeting as an agenda (matching 4Minitz),
+every expected participant starts absent until attendance is recorded.
+
+**Minimum-attendee finalization gate (ADR-010):** A Minutes record cannot be
+finalized with zero recorded attendees (`409 NO_ATTENDEES`). At least one eligible
+participant must be recorded as attending; if nobody attended (e.g., the meeting was
+cancelled), the moderator must abandon the draft with an `abandonmentNote` instead.
 
 ---
 
 ### MinutesAttendee
 
 Records who actually attended a specific meeting. Drives the Absent field in the
-finalized minutes email.
+finalized minutes email and keeps `assignedInAbsentia` synchronized in both
+directions while the Minutes is in `draft` status (ADR-010):
+- Recording a participant as attending (`POST /minutes/{id}/attendees`) clears
+  `assignedInAbsentia = false` on all ActionItems they own in that draft Minutes.
+- Removing a participant's attendance (`DELETE /minutes/{id}/attendees/{userId}`,
+  e.g., if they left early before tasks were finalized) sets `assignedInAbsentia = true`
+  on all ActionItems they own in that draft Minutes.
 
 | Column | Type | Constraints | Notes |
 |---|---|---|---|
@@ -335,6 +355,18 @@ deferred ──► abandoned   (system-set only)
 An abandoned item cannot be reopened, updated, or reassigned — it is a permanent
 record of a commitment that was never fulfilled.
 
+**Post-finalization completion (ADR-009):** The lifecycle of a task is separate
+from the lifecycle of the meeting that recorded it. Once a Minutes record is
+`finalized`, an `open` ActionItem's definition is immutable, but an authorized
+participant (`moderator` or `invited`) may still transition its status from
+`open` → `done` between meetings via a status-only update (`PATCH /action-items/{id}`
+with `{ "status": "done" }`). Any other field edit or status transition
+(`deferred`, `open`) on a finalized Minutes returns `409 MINUTES_FINALIZED`.
+An item that has already been carried forward (`status = deferred`) cannot be
+marked `done` on the older finalized record; completion applies to the active
+`open` item. Items marked `done` between meetings do not carry forward as open
+work when the next Minutes is created.
+
 `abandoned` is set exclusively by the system in two scenarios:
 1. The parent Minutes is abandoned — all `open` and `deferred` items beneath it
    are set to `abandoned` atomically with the Minutes transition.
@@ -354,10 +386,13 @@ that would have resolved it no longer exists.
 "4 - Low", "5 - Minimal". Default is 3 (Medium), matching 4Minitz behavior.
 
 **assignedInAbsentia:** Set to `true` when the `responsibleId` user was not present
-(i.e., not in `MinutesAttendee` for the parent Minutes). This flag is surfaced in
-the action items email and in Keeper's follow-up messaging. It does not change
-behavior — assignment in absentia is explicitly permitted — but it provides context
-for the owner who receives unexpected notification.
+(i.e., not in `MinutesAttendee` for the parent Minutes). While the parent Minutes is
+in `draft` status, adding or removing a participant's attendance synchronizes
+`assignedInAbsentia` in both directions for all items they own in that draft
+(see ADR-010). This flag is surfaced in the action items email and in Keeper's
+follow-up messaging. It does not change behavior — assignment in absentia is
+explicitly permitted — but it provides context for the owner who receives
+unexpected notification.
 
 **Carry-forward:** When new Minutes are created and a recurring Topic is carried
 forward, any `open` or `deferred` ActionItems on that Topic are also carried forward.

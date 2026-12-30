@@ -508,7 +508,26 @@ public static class ActionItemEndpoints
         var item = await LoadActionItemAsync(actionItemId, db, ct);
         var minutes = await EndpointHelpers.LoadMinutesWithSeriesAsync(item.Topic!.MinutesId, db, ct);
         EndpointHelpers.EnsureModeratorOrInvited(minutes, currentUser.UserId);
-        minutes.EnsureEditable();
+
+        // ADR-009: finalized minutes lock task definitions and deferral,
+        // while allowing a status-only Open -> Done transition between meetings.
+        var isStatusOnlyMarkDone =
+            request.Title is null &&
+            request.DueDate is null &&
+            !request.Priority.HasValue &&
+            !request.IsRecurring.HasValue &&
+            !request.SourceActionItemId.HasValue &&
+            string.Equals(request.Status?.Trim(), "done", StringComparison.OrdinalIgnoreCase);
+
+        if (minutes.Status == MinutesStatus.Finalized)
+        {
+            if (!isStatusOnlyMarkDone)
+                throw new MinutesFinalizedException(minutes.Id);
+        }
+        else
+        {
+            minutes.EnsureEditable();
+        }
 
         if (request.Title is not null) item.Title = request.Title.Trim();
         if (request.DueDate is not null) item.DueDate = request.DueDate;

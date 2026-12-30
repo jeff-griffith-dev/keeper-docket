@@ -637,9 +637,13 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: |
-            Blocked by unresolved non-terminal (`open` or `deferred`) action items
-            on non-recurring topics (`title: UNRESOLVED_ITEMS`). Includes
-            `blockingItemIds`. See ADR-006 (amended 2026-12-25).
+            Blocked by either:
+            - No recorded attendees (`title: NO_ATTENDEES`, ADR-010) — at least
+              one attendee must be recorded before finalizing (otherwise abandon
+              the draft).
+            - Unresolved non-terminal (`open` or `deferred`) action items on
+              non-recurring topics (`title: UNRESOLVED_ITEMS`, ADR-006). Includes
+              `blockingItemIds`.
           content:
             application/problem+json:
               schema:
@@ -736,6 +740,9 @@ paths:
         Only valid while Minutes is in `draft` status. The userId must be a
         `moderator` or `invited` SeriesParticipant. `Informed` participants
         are never recorded as attendees.
+
+        Synchronizes `assignedInAbsentia = false` on all ActionItems owned by
+        this user in this draft Minutes (ADR-010).
       parameters:
         - $ref: '#/components/parameters/minutesId'
       requestBody:
@@ -778,7 +785,10 @@ paths:
       tags: [minutes]
       operationId: removeAttendee
       summary: Remove an attendance record
-      description: Only valid while Minutes is in `draft` status.
+      description: |
+        Only valid while Minutes is in `draft` status. Synchronizes
+        `assignedInAbsentia = true` on all ActionItems owned by this user in
+        this draft Minutes (ADR-010).
       parameters:
         - $ref: '#/components/parameters/minutesId'
         - $ref: '#/components/parameters/userId'
@@ -1090,8 +1100,12 @@ paths:
         must follow the state machine: `open` → `done`, `open` ↔ `deferred`.
         `done` is terminal.
 
-        Only valid while the parent Minutes is in `draft` status. After
-        finalization the record is immutable.
+        While the parent Minutes is in `draft` status, all fields and valid
+        status transitions are permitted. After finalization (see ADR-009),
+        task definitions are immutable (`409 MINUTES_FINALIZED`), but a
+        status-only `{ "status": "done" }` transition on an `open` item is
+        permitted so completed work can be recorded between meetings.
+        Updates on `abandoned` Minutes always return `422 MINUTES_ABANDONED`.
       parameters:
         - $ref: '#/components/parameters/actionItemId'
       requestBody:
@@ -1111,8 +1125,14 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: Parent Minutes is finalized (non-completion edit) or invalid status transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
-          description: Parent Minutes is finalized or invalid status transition
+          description: Parent Minutes is abandoned or validation error (e.g. invalid `sourceActionItemId`)
           content:
             application/json:
               schema:

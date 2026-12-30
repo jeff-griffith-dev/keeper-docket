@@ -309,6 +309,17 @@ public static class MinutesEndpoints
 
         SeriesEndpoints.EnsureModerator(minutes.Series!, currentUser.UserId);
 
+        if (minutes.Status == MinutesStatus.Finalized)
+            throw new InvalidStatusTransitionException(minutes.Status.ToString(), "Finalized");
+        if (minutes.Status == MinutesStatus.Abandoned)
+            throw new MinutesAbandonedException(minutesId);
+
+        // ADR-010: cannot finalize a meeting with zero recorded attendees.
+        var hasAttendee = await db.MinutesAttendees
+            .AnyAsync(a => a.MinutesId == minutesId, ct);
+        if (!hasAttendee)
+            throw new NoAttendeesException(minutesId);
+
         // Gate: non-terminal items (Open or Deferred) on non-recurring topics must be resolved
         // before finalization so no item can ever disappear.
         // Deferring an item on an Adhoc topic promotes that topic to Recurring automatically.
@@ -425,6 +436,20 @@ public static class MinutesEndpoints
         };
 
         db.MinutesAttendees.Add(attendee);
+
+        // ADR-010: sync assignedInAbsentia = false for items owned by this attendee in this draft
+        var ownedItems = await db.ActionItems
+            .Where(a => a.Topic!.MinutesId == minutesId && a.ResponsibleId == request.UserId)
+            .ToListAsync(ct);
+        foreach (var item in ownedItems)
+        {
+            if (item.AssignedInAbsentia)
+            {
+                item.AssignedInAbsentia = false;
+                item.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+        }
+
         await db.SaveChangesAsync(ct);
 
         await db.Entry(attendee).Reference(a => a.User).LoadAsync(ct);
@@ -451,6 +476,20 @@ public static class MinutesEndpoints
             ?? throw new NotFoundException("MinutesAttendee", userId);
 
         db.MinutesAttendees.Remove(attendee);
+
+        // ADR-010: sync assignedInAbsentia = true for items owned by this removed attendee in this draft
+        var ownedItems = await db.ActionItems
+            .Where(a => a.Topic!.MinutesId == minutesId && a.ResponsibleId == userId)
+            .ToListAsync(ct);
+        foreach (var item in ownedItems)
+        {
+            if (!item.AssignedInAbsentia)
+            {
+                item.AssignedInAbsentia = true;
+                item.UpdatedAt = DateTimeOffset.UtcNow;
+            }
+        }
+
         await db.SaveChangesAsync(ct);
 
         return Results.NoContent();

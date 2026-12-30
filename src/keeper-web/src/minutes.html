@@ -116,6 +116,12 @@
     .attendee-pill { display: flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 12px; font-size: 12px; }
     .attendee-pill.attended  { background: var(--bg-raised); border: 1px solid var(--border-light); color: var(--text-primary); }
     .attendee-pill.absent    { background: var(--bg); border: 1px solid var(--border); color: var(--text-muted); font-style: italic; }
+    button.attendee-pill { cursor: pointer; transition: border-color 0.1s, background 0.1s; }
+    button.attendee-pill:hover { border-color: var(--accent); background: var(--bg-hover); }
+    button.attendee-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .attendee-hint { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); margin-left: 4px; }
+    .date-edit-btn { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); border: 1px solid var(--border); background: var(--bg-raised); border-radius: var(--radius); padding: 1px 7px; transition: all 0.1s; }
+    .date-edit-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
     .attendee-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
     .attended .attendee-dot { background: var(--on-track); }
     .absent   .attendee-dot { background: var(--text-muted); }
@@ -163,7 +169,10 @@
     .topic-title.due-soon { color: var(--due-soon); }
 
     .topic-hover-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.1s; flex-shrink: 0; }
-    .topic-header:hover .topic-hover-actions { opacity: 1; }
+    .topic-header:hover .topic-hover-actions,
+    .topic-header:focus-within .topic-hover-actions { opacity: 1; }
+    .topic-header:focus-visible,
+    .action-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .topic-action-btn { padding: 2px 8px; border-radius: var(--radius); font-size: 11px; font-family: var(--font-mono); border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg-raised); transition: all 0.1s; }
     .topic-action-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
 
@@ -206,17 +215,53 @@
     .ai-status.abandoned { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
 
     .ai-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.1s; }
-    .action-item:hover .ai-actions { opacity: 1; }
+    .action-item:hover .ai-actions,
+    .action-item:focus-within .ai-actions { opacity: 1; }
+    @media (hover: none), (pointer: coarse) {
+      .topic-hover-actions, .ai-actions { opacity: 1; }
+    }
+    @media (max-width: 900px) {
+      .main { padding: 0 !important; }
+      .meeting-banner { padding: 14px 12px; gap: 10px; }
+      .meeting-nav { flex-wrap: wrap; gap: 6px; }
+      .meeting-header-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+      .meeting-title-block { width: 100%; }
+      .meeting-actions { flex-wrap: wrap; width: 100%; }
+      .stats-strip { flex-wrap: wrap; gap: 8px 14px; }
+      .stats-sep { display: none; }
+      .content { padding: 14px 12px; }
+      .content-header { flex-wrap: wrap; gap: 8px; }
+      .topic-header {
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 6px 8px; padding: 10px 12px;
+      }
+      .topic-left { flex: 1 1 calc(100% - 26px); min-width: 0; flex-wrap: wrap; gap: 6px; }
+      .topic-title { white-space: normal; word-break: break-word; }
+      .topic-hover-actions { opacity: 1; margin-left: auto; }
+      .action-item {
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 6px 8px; padding: 10px 12px;
+      }
+      .ai-body { flex: 1 1 calc(100% - 20px); min-width: 0; }
+      .ai-title { white-space: normal; word-break: break-word; }
+      .ai-meta { flex-wrap: wrap; }
+      .ai-actions { opacity: 1; flex-wrap: wrap; margin-left: auto; }
+      .add-item-row { padding: 8px 10px; }
+      .add-item-input { min-width: 0; }
+    }
     .ai-action-btn { padding: 2px 8px; border-radius: var(--radius); font-size: 11px; font-family: var(--font-mono); border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg-raised); transition: all 0.1s; }
     .ai-action-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
     .ai-action-btn.done:hover { border-color: var(--on-track); color: var(--on-track); background: var(--on-track-bg); }
 
-    .add-item-row { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--border); background: var(--bg); }
-    .add-item-input { flex: 1; background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; font-size: 13px; font-family: var(--font-sans); color: var(--text-primary); outline: none; transition: border-color 0.1s; }
+    .add-item-row { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--border); background: var(--bg); flex-wrap: wrap; }
+    .add-item-input { flex: 1 1 180px; min-width: 0; background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; font-size: 13px; font-family: var(--font-sans); color: var(--text-primary); outline: none; transition: border-color 0.1s; }
     .add-item-input:focus { border-color: var(--accent); }
     .add-item-input::placeholder { color: var(--text-muted); }
-    .add-item-btn { padding: 5px 12px; border-radius: var(--radius); font-size: 12px; font-family: var(--font-mono); border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg-raised); transition: all 0.1s; }
+    .add-item-date { background: var(--bg-raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 8px; font-size: 12px; font-family: var(--font-mono); color: var(--text-secondary); outline: none; transition: border-color 0.1s; max-width: 150px; }
+    .add-item-date:focus { border-color: var(--accent); color: var(--text-primary); }
+    .add-item-btn { padding: 5px 12px; border-radius: var(--radius); font-size: 12px; font-family: var(--font-mono); border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg-raised); transition: all 0.1s; white-space: nowrap; }
     .add-item-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .add-item-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* ── Context menu ───────────────────────────────────────────── */
     .context-menu { position: fixed; background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 4px; min-width: 180px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,0.4); display: none; }
@@ -267,7 +312,7 @@
     <a class="nav-item active" href="/app/series"><span class="nav-icon">◫</span>Series</a>
     <a class="nav-item" href="/app/review"><span class="nav-icon">✓</span>Review Proposals</a>
     <div class="nav-section">Actions</div>
-    <a class="nav-item" href="/app/series"><span class="nav-icon">+</span>New Series</a>
+    <a class="nav-item" href="/app/series?new=1"><span class="nav-icon">+</span>New Series</a>
     <div class="sidebar-footer">
       <div class="sidebar-footer-text" id="sidebar-status">keeper v0.2.0<br>connecting…</div>
     </div>
@@ -284,8 +329,8 @@
 <!-- Item context menu -->
 <div class="context-menu" id="item-ctx">
   <div class="ctx-section">Action item</div>
-  <div class="ctx-item" onclick="ctxItem('done')"><span class="ctx-icon">✓</span> Mark done</div>
-  <div class="ctx-item" onclick="ctxItem('defer')"><span class="ctx-icon">→</span> Defer</div>
+  <div class="ctx-item" id="ctx-done-item" onclick="ctxItem('done')"><span class="ctx-icon">✓</span> Mark done</div>
+  <div class="ctx-item" id="ctx-defer-item" onclick="ctxItem('defer')"><span class="ctx-icon">→</span> Defer</div>
   <div class="ctx-item" id="ctx-watch-item" onclick="ctxItem('watch')"><span class="ctx-icon">☆</span> Watch / Follow up</div>
   <div class="ctx-item" onclick="ctxItem('open-item')"><span class="ctx-icon">⊞</span> Open item</div>
   <div class="ctx-sep"></div>
@@ -300,7 +345,8 @@
 
   let minutes    = null;
   let seriesName = null;
-  let seriesList = [];
+  let nextMinutesId = null;
+  let expandedTopicIds = new Set();
   let usersMap   = {};
   let watchedSet = new Set();
   let ctxItemId  = null;
@@ -328,39 +374,69 @@
 
   // ── Load minutes ───────────────────────────────────────────────
   async function loadMinutes(id) {
+    captureExpandedTopics();
     try {
       const r = await fetch(`${API}/minutes/${id}`);
       if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
       minutes = await r.json();
+      nextMinutesId = null;
       renderPage();
+      loadNextMinutesLink(minutes.seriesId, minutes.id);
     } catch(e) {
       showError(`Could not load meeting: ${e.message}`);
     }
   }
 
+  function captureExpandedTopics() {
+    const openCards = document.querySelectorAll('.topic-card.expanded');
+    if (openCards.length > 0) {
+      expandedTopicIds = new Set(Array.from(openCards).map(c => c.id.replace(/^tc-/, '')));
+    }
+  }
+
+  async function loadNextMinutesLink(seriesId, currentId) {
+    try {
+      const r = await fetch(`${API}/series/${seriesId}/minutes`);
+      if (!r.ok) return;
+      const list = await r.json();
+      let next = list.find(item => item.previousMinutesId === currentId);
+      if (!next) {
+        const idx = list.findIndex(item => item.id === currentId);
+        if (idx >= 0 && idx < list.length - 1) next = list[idx + 1];
+      }
+      if (next) {
+        nextMinutesId = next.id;
+        const btn = document.getElementById('btn-next-minutes');
+        if (btn) {
+          btn.disabled = false;
+          btn.onclick = () => { window.location.href = `/app/minutes?id=${nextMinutesId}`; };
+        }
+      }
+    } catch {}
+  }
+
   // ── Render full page ───────────────────────────────────────────
   function renderPage() {
+    captureExpandedTopics();
     const m       = minutes;
     const isDraft = m.status === 'Draft';
     const isFinal = m.status === 'Finalized';
+    const isAband = m.status === 'Abandoned';
     const dateStr = formatDateShort(m.scheduledFor);
     const relStr  = relativeDate(m.scheduledFor);
 
     // Breadcrumb
-    document.getElementById('bc-series').textContent = '—'; // series name loaded separately
+    document.getElementById('bc-series').textContent = seriesName || '—';
     document.getElementById('bc-date').textContent   = `${dateStr} · ${m.status.toLowerCase()}`;
     document.title = `Keeper — ${dateStr}`;
 
-    // Load series name for breadcrumb
-    fetch(`${API}/series/${m.seriesId}`)
-      .then(r => r.json())
-      .then(s => { document.getElementById('bc-series').textContent = s.name; })
-      .catch(() => {});
-
-    // Count stats
-    const openItems  = m.topics.flatMap(t => t.actionItems).filter(a => a.status === 'Open').length;
-    const totalItems = m.topics.flatMap(t => t.actionItems).length;
-    const itemUrgency = openItems > 0 ? 'warn' : 'good';
+    // Count stats accurately (keep Deferred / Carried separate from Done)
+    const allItems      = m.topics.flatMap(t => t.actionItems);
+    const openItems     = allItems.filter(a => a.status === 'Open').length;
+    const doneItems     = allItems.filter(a => a.status === 'Done').length;
+    const deferredItems = allItems.filter(a => a.status === 'Deferred').length;
+    const abandonedItems = allItems.filter(a => a.status === 'Abandoned').length;
+    const itemUrgency   = openItems > 0 ? 'warn' : 'good';
 
     // Status badge
     const badgeHtml = isDraft
@@ -371,7 +447,7 @@
 
     // Actions
     const actionsHtml = isDraft ? `
-      <button class="btn btn-ghost btn-danger" onclick="abandonMeeting()">Abandon</button>
+      <button class="btn btn-ghost btn-danger" onclick="abandonMeeting()">Cancel / Abandon</button>
       <button class="btn btn-success" onclick="finalizeMeeting()">Finalize meeting</button>
     ` : `<span class="status-badge badge-readonly">⊘ read-only record</span>`;
 
@@ -380,18 +456,26 @@
 
     // Nav
     const hasPrev = !!m.previousMinutesId;
+    const hasNext = !!nextMinutesId;
     const navHtml = `
       <button class="meeting-nav-btn" ${hasPrev ? '' : 'disabled'}
               onclick="window.location.href='/app/minutes?id=${m.previousMinutesId}'">← prev</button>
       <span class="meeting-nav-pos">${dateStr} · ${m.status.toLowerCase()}</span>
-      <button class="meeting-nav-btn" disabled>next →</button>`;
+      <button class="meeting-nav-btn" id="btn-next-minutes" ${hasNext ? '' : 'disabled'}
+              ${hasNext ? `onclick="window.location.href='/app/minutes?id=${nextMinutesId}'"` : ''}>next →</button>`;
 
-    // Immutability notice for finalized/abandoned
-    const immutableHtml = !isDraft ? `
+    // Immutability notice for finalized vs abandoned
+    const abandonReason = m.abandonmentNote
+      ? ` <span style="color:var(--text-secondary)">· Reason: "${escHtml(m.abandonmentNote)}"</span>`
+      : '';
+    const immutableHtml = isFinal ? `
       <div class="immutable-banner">
         <span style="color:var(--on-track)">⊘</span>
-        This meeting is finalized. The record is immutable.
-        You can add notes to action items but cannot change commitments.
+        This meeting is finalized. Task definitions are immutable — you can still mark open items done or add post-meeting notes.
+      </div>` : isAband ? `
+      <div class="immutable-banner">
+        <span style="color:var(--text-muted)">⊘</span>
+        <span>This meeting was canceled / abandoned. The record is read-only.${abandonReason}</span>
       </div>` : '';
 
     document.getElementById('main').innerHTML = `
@@ -399,12 +483,13 @@
         <div class="meeting-nav">${navHtml}</div>
         <div class="meeting-header-row">
           <div class="meeting-title-block">
-            <div class="meeting-title">${escHtml(buildMeetingTitle(m))}</div>
+            <h1 class="meeting-title">${escHtml(buildMeetingTitle(m))}</h1>
             <div class="meeting-meta">
               <span class="meeting-date">${dateStr} · ${relStr}</span>
+              ${isDraft ? `<button class="date-edit-btn" onclick="changeMeetingDate()">✎ change date</button>` : ''}
               <span class="meta-sep">·</span>
               <span class="series-link" onclick="window.location.href='/app/series'">
-                loading series…
+                ${seriesName ? escHtml(seriesName) : 'loading series…'}
               </span>
             </div>
           </div>
@@ -423,9 +508,21 @@
           </div>
           <div class="stats-sep"></div>
           <div class="stat-item">
-            <span class="stat-value">${totalItems - openItems}</span>
-            <span class="stat-label">resolved</span>
+            <span class="stat-value">${doneItems}</span>
+            <span class="stat-label">done</span>
           </div>
+          ${deferredItems > 0 ? `
+          <div class="stats-sep"></div>
+          <div class="stat-item">
+            <span class="stat-value" style="color:var(--carry-color)">${deferredItems}</span>
+            <span class="stat-label">deferred</span>
+          </div>` : ''}
+          ${abandonedItems > 0 ? `
+          <div class="stats-sep"></div>
+          <div class="stat-item">
+            <span class="stat-value" style="color:var(--text-muted)">${abandonedItems}</span>
+            <span class="stat-label">abandoned</span>
+          </div>` : ''}
         </div>
         ${attendeeHtml}
       </div>
@@ -466,6 +563,7 @@
 
   // ── Build attendee strip ───────────────────────────────────────
   function buildAttendeeStrip(m) {
+    const isDraft  = m.status === 'Draft';
     const attended = m.attendees || [];
     const absent   = m.absentParticipants || [];
     const total    = attended.length;
@@ -473,11 +571,21 @@
     if (total === 0 && absent.length === 0) return '';
 
     const pills = [
-      ...attended.map(a => `
+      ...attended.map(a => isDraft ? `
+        <button type="button" class="attendee-pill attended"
+                title="Attending — click to mark absent"
+                onclick="toggleAttendee('${a.userId}', true)">
+          <span class="attendee-dot"></span>${escHtml(a.user.displayName)}
+        </button>` : `
         <span class="attendee-pill attended">
           <span class="attendee-dot"></span>${escHtml(a.user.displayName)}
         </span>`),
-      ...absent.map(u => `
+      ...absent.map(u => isDraft ? `
+        <button type="button" class="attendee-pill absent"
+                title="Absent — click to mark attending"
+                onclick="toggleAttendee('${u.id}', false)">
+          <span class="attendee-dot"></span>${escHtml(u.displayName)}
+        </button>` : `
         <span class="attendee-pill absent">
           <span class="attendee-dot"></span>${escHtml(u.displayName)}
         </span>`)
@@ -487,7 +595,50 @@
       <div class="attendee-strip">
         <span class="attendee-label">${total} attending ·</span>
         ${pills}
+        ${isDraft ? `<span class="attendee-hint">(click to toggle attendance)</span>` : ''}
       </div>`;
+  }
+
+  async function toggleAttendee(userId, currentlyAttending) {
+    try {
+      let r;
+      if (currentlyAttending) {
+        r = await fetch(`${API}/minutes/${minutesId}/attendees/${userId}`, { method: 'DELETE' });
+      } else {
+        r = await fetch(`${API}/minutes/${minutesId}/attendees`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId })
+        });
+      }
+      if (!r.ok && r.status !== 204) throw new Error(await extractApiError(r));
+      await loadMinutes(minutesId);
+    } catch (e) {
+      alert('Could not update attendance: ' + e.message);
+    }
+  }
+
+  function changeMeetingDate() {
+    const currentDate = String(minutes?.scheduledFor || '').split('T')[0];
+    KeeperUser.openDialog({
+      title: 'Change meeting date',
+      submitLabel: 'Save date',
+      fields: [
+        { name: 'date', label: 'Meeting date (YYYY-MM-DD)', type: 'date', value: currentDate, required: true },
+      ],
+      async onSubmit(values) {
+        if (!isValidIsoDate(values.date)) {
+          throw new Error('Invalid date. Please use a valid YYYY-MM-DD date (e.g. ' + (currentDate || '2026-12-30') + ').');
+        }
+        const r = await fetch(`${API}/minutes/${minutesId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scheduledFor: `${values.date}T12:00:00Z` }),
+        });
+        if (!r.ok) throw new Error(await extractApiError(r));
+        await loadMinutes(minutesId);
+      },
+    });
   }
 
   // ── Render topic card ──────────────────────────────────────────
@@ -495,9 +646,11 @@
     const type      = t.type.toLowerCase();
     const isSkipped = t.isSkipped;
     const isInfo    = type === 'info';
-    const openItems  = t.actionItems.filter(a => a.status === 'Open');
-    const openCount  = openItems.length;
-    const totalCount = t.actionItems.length;
+    const openItems     = t.actionItems.filter(a => a.status === 'Open');
+    const doneCount     = t.actionItems.filter(a => a.status === 'Done').length;
+    const deferredCount = t.actionItems.filter(a => a.status === 'Deferred').length;
+    const openCount     = openItems.length;
+    const totalCount    = t.actionItems.length;
 
     // Topic urgency = most critical open item
     let topicUrgency = 'none';
@@ -515,11 +668,22 @@
     const typeLabel = { recurring: 'Recurring', adhoc: 'Discussion', info: 'Info', skipped: 'Skipped' }[type] || type;
     const typeClass = `type-${type}`;
 
+    let itemChipLabel = '';
+    if (totalCount > 0) {
+      const chipParts = [];
+      if (openCount > 0)     chipParts.push(`${openCount} open`);
+      if (doneCount > 0)     chipParts.push(`${doneCount} done`);
+      if (deferredCount > 0) chipParts.push(`${deferredCount} deferred`);
+      const abandonedCount = totalCount - openCount - doneCount - deferredCount;
+      if (abandonedCount > 0) chipParts.push(`${abandonedCount} abandoned`);
+      itemChipLabel = chipParts.join(' · ');
+    }
     const itemChip = totalCount > 0
-      ? `<span class="chip chip-count ${chipUrgencyClass}">${openCount > 0 ? openCount + ' open' : totalCount + ' resolved'}</span>`
+      ? `<span class="chip chip-count ${chipUrgencyClass}">${itemChipLabel}</span>`
       : `<span class="chip chip-count">no actions</span>`;
 
-    const cardClasses = ['topic-card', isSkipped ? 'is-skipped' : '', isInfo ? 'is-info' : ''].filter(Boolean).join(' ');
+    const isExpanded = expandedTopicIds.has(t.id);
+    const cardClasses = ['topic-card', isExpanded ? 'expanded' : '', isSkipped ? 'is-skipped' : '', isInfo ? 'is-info' : ''].filter(Boolean).join(' ');
 
     const hoverActions = isDraft && !isSkipped ? `
       <div class="topic-hover-actions">
@@ -532,13 +696,17 @@
          </div>`
       : t.actionItems.map(a => renderActionItem(a, isDraft, t.title)).join('') +
         (isDraft ? `<div class="add-item-row">
-          <input class="add-item-input" id="add-item-${t.id}" placeholder="Add action item…" onkeydown="if(event.key==='Enter')addItemInline('${t.id}')">
-          <button class="add-item-btn" onclick="addItemInline('${t.id}')">+ add</button>
+          <input class="add-item-input" id="add-item-${t.id}" placeholder="Add action item…" onkeydown="if(event.key==='Enter'){event.preventDefault();addItemInline('${t.id}');}">
+          <input type="date" class="add-item-date" id="add-item-due-${t.id}" aria-label="Due date (optional)" title="Due date (optional)" onkeydown="if(event.key==='Enter'){event.preventDefault();addItemInline('${t.id}');}">
+          <button type="button" class="add-item-btn" id="add-item-btn-${t.id}" onclick="addItemInline('${t.id}')">+ add</button>
         </div>` : '');
 
     return `
       <div class="${cardClasses}" id="tc-${t.id}" style="animation-delay:${index * 0.04}s">
-        <div class="topic-header" onclick="toggleTopic('${t.id}')"
+        <div class="topic-header"
+             tabindex="0" role="button" aria-expanded="${isExpanded ? 'true' : 'false'}"
+             onclick="toggleTopic('${t.id}')"
+             onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleTopic('${t.id}');}"
              oncontextmenu="showTopicCtx(event,'${t.id}')">
           <span class="topic-expand">▶</span>
           <div class="topic-left">
@@ -554,33 +722,34 @@
 
   // ── Render action item ─────────────────────────────────────────
   function renderActionItem(a, isDraft, topicTitle) {
-    const status   = a.status.toLowerCase();
-    const urgency  = classifyDue(a.dueDate);
-    const dueText  = formatDue(a.dueDate);
-    const pri      = KeeperUser.priorityMeta(a.priority);
-    const isDone   = status === 'done';
-    const isWatched = watchedSet.has(a.id);
+    const status     = a.status.toLowerCase();
+    const isDone     = status === 'done';
+    const isFinished = isDone || status === 'abandoned';
+    const urgency    = isFinished ? 'on-track' : classifyDue(a.dueDate);
+    const dueText    = formatDue(a.dueDate, isFinished);
+    const pri        = KeeperUser.priorityMeta(a.priority);
+    const isWatched  = watchedSet.has(a.id);
 
     const watchBtn = `
       <button class="ai-action-btn" style="${isWatched ? 'border-color:var(--carry-color);color:var(--carry-color);background:var(--carry-bg)' : ''}"
               title="${isWatched ? 'Stop watching in What\'s New' : 'Watch / follow up in What\'s New'}"
               onclick="toggleWatch(event,'${a.id}')">${isWatched ? '★ watching' : '☆ watch'}</button>`;
 
-    const actions = isDraft ? `
+    const isFinal     = minutes?.status === 'Finalized';
+    const canMarkDone = (isDraft || isFinal) && status === 'open';
+    const canDefer    = isDraft && status === 'open';
+    const actions = `
       ${watchBtn}
-      <button class="ai-action-btn done"
-              onclick="markDone(event,'${a.id}')">✓ done</button>
-      <button class="ai-action-btn"
-              onclick="deferItem(event,'${a.id}')">defer</button>
-    ` : `
-      ${watchBtn}
-      <button class="ai-action-btn"
-              onclick="openItem(event,'${a.id}')">history</button>
+      ${canMarkDone ? `<button class="ai-action-btn done" onclick="markDone(event,'${a.id}')">✓ done</button>` : ''}
+      ${canDefer ? `<button class="ai-action-btn" onclick="deferItem(event,'${a.id}')">defer</button>` : ''}
+      ${!isDraft || isFinished ? `<button class="ai-action-btn" onclick="openItem(event,'${a.id}')">history</button>` : ''}
     `;
 
     return `
       <div class="action-item ${isDone ? 'is-done' : ''}"
+           tabindex="0" role="link"
            onclick="openItem(null,'${a.id}')"
+           onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openItem(null,'${a.id}');}"
            oncontextmenu="showItemCtx(event,'${a.id}')">
         <span class="ai-dot ${status}"></span>
         <div class="ai-body">
@@ -639,50 +808,97 @@
     return usersMap[userId] || (userId.slice(0, 8) + '…');
   }
 
-  async function addTopic() {
-    const title = prompt('Topic title:');
-    if (!title || !title.trim()) return;
-    const isRec = confirm('Make this a Recurring topic? (OK = Recurring, Cancel = Adhoc)');
+  function addTopic() {
+    KeeperUser.openDialog({
+      title: '+ Add topic',
+      submitLabel: 'Add topic',
+      fields: [
+        { name: 'title', label: 'Topic title', placeholder: 'e.g., Structural Assessment', required: true },
+        {
+          name: 'type',
+          label: 'Topic type',
+          type: 'select',
+          value: 'Recurring',
+          options: [
+            { value: 'Recurring', label: 'Recurring — carries open items forward' },
+            { value: 'Adhoc', label: 'Discussion (Adhoc) — one-time topic' },
+          ],
+        },
+      ],
+      async onSubmit(values) {
+        const r = await fetch(`${API}/minutes/${minutesId}/topics`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: values.title, type: values.type }),
+        });
+        if (!r.ok) throw new Error(await extractApiError(r));
+        const created = await r.json().catch(() => null);
+        if (created?.id) expandedTopicIds.add(created.id);
+        await loadMinutes(minutesId);
+      },
+    });
+  }
+
+  let addingItemTopicId = null;
+
+  async function addItemInline(topicId) {
+    if (addingItemTopicId === topicId) return;
+    const input = document.getElementById(`add-item-${topicId}`);
+    const dueEl = document.getElementById(`add-item-due-${topicId}`);
+    const btn   = document.getElementById(`add-item-btn-${topicId}`);
+    const title = (input?.value || '').trim();
+    if (!title) { input?.focus(); return; }
+    const dueVal = (dueEl?.value || '').trim();
+    if (dueVal && !isValidIsoDate(dueVal)) {
+      alert('Invalid due date. Use a valid YYYY-MM-DD date, or leave blank for no due date.');
+      dueEl?.focus();
+      return;
+    }
+    addingItemTopicId = topicId;
+    if (btn) btn.disabled = true;
     try {
-      const r = await fetch(`${API}/minutes/${minutesId}/topics`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), type: isRec ? 'Recurring' : 'Adhoc' })
-      });
-      if (!r.ok) throw new Error(await r.text());
-      loadMinutes(minutesId);
-    } catch (e) {
-      alert('Could not add topic: ' + e.message);
+      await createActionItem(topicId, title, dueVal || null);
+      document.getElementById(`add-item-${topicId}`)?.focus();
+    } finally {
+      addingItemTopicId = null;
+      const b = document.getElementById(`add-item-btn-${topicId}`);
+      if (b) b.disabled = false;
     }
   }
 
-  async function addItemInline(topicId) {
+  function promptAddItem(topicId) {
+    const card = document.getElementById(`tc-${topicId}`);
+    if (card && !card.classList.contains('expanded')) {
+      card.classList.add('expanded');
+      expandedTopicIds.add(topicId);
+      const hdr = card.querySelector('.topic-header');
+      if (hdr) hdr.setAttribute('aria-expanded', 'true');
+    }
     const input = document.getElementById(`add-item-${topicId}`);
-    const title = (input?.value || '').trim();
-    if (!title) return;
-    await createActionItem(topicId, title);
+    if (input) {
+      input.focus();
+      input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
   }
 
-  async function promptAddItem(topicId) {
-    const title = prompt('Action item title:');
-    if (!title || !title.trim()) return;
-    await createActionItem(topicId, title.trim());
-  }
-
-  async function createActionItem(topicId, title) {
+  async function createActionItem(topicId, title, dueDate = null) {
     try {
-      const dueStr = prompt('Due date (YYYY-MM-DD, optional):');
       const payload = { title, responsibleId: KeeperUser.getId(), priority: 3 };
-      if (dueStr && /^\d{4}-\d{2}-\d{2}$/.test(dueStr.trim())) {
-        payload.dueDate = dueStr.trim();
+      if (dueDate) {
+        if (!isValidIsoDate(dueDate)) {
+          alert('Invalid due date. Use a valid YYYY-MM-DD date (e.g. 2026-12-30), or leave blank for no due date.');
+          return;
+        }
+        payload.dueDate = dueDate;
       }
+      expandedTopicIds.add(topicId);
       const r = await fetch(`${API}/topics/${topicId}/action-items`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (!r.ok) throw new Error(await r.text());
-      loadMinutes(minutesId);
+      if (!r.ok) throw new Error(await extractApiError(r));
+      await loadMinutes(minutesId);
     } catch (e) {
       alert('Could not add action item: ' + e.message);
     }
@@ -690,58 +906,83 @@
 
   // ── Topic expand/collapse ──────────────────────────────────────
   function toggleTopic(topicId) {
-    document.getElementById(`tc-${topicId}`).classList.toggle('expanded');
+    const card = document.getElementById(`tc-${topicId}`);
+    if (!card) return;
+    const isNowOpen = card.classList.toggle('expanded');
+    if (isNowOpen) expandedTopicIds.add(topicId);
+    else expandedTopicIds.delete(topicId);
+    const hdr = card.querySelector('.topic-header');
+    if (hdr) hdr.setAttribute('aria-expanded', isNowOpen ? 'true' : 'false');
   }
   function expandAll() {
-    document.querySelectorAll('.topic-card').forEach(c => c.classList.add('expanded'));
+    document.querySelectorAll('.topic-card').forEach(c => {
+      c.classList.add('expanded');
+      expandedTopicIds.add(c.id.replace(/^tc-/, ''));
+      const hdr = c.querySelector('.topic-header');
+      if (hdr) hdr.setAttribute('aria-expanded', 'true');
+    });
   }
   function collapseAll() {
-    document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('expanded'));
+    expandedTopicIds.clear();
+    document.querySelectorAll('.topic-card').forEach(c => {
+      c.classList.remove('expanded');
+      const hdr = c.querySelector('.topic-header');
+      if (hdr) hdr.setAttribute('aria-expanded', 'false');
+    });
   }
 
   // ── Meeting actions ────────────────────────────────────────────
-  async function finalizeMeeting() {
-    if (!confirm('Finalize this meeting? The record will be immutable.')) return;
-    try {
-      const r = await fetch(`${API}/minutes/${minutesId}/finalize`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notifyResponsibles: false, notifyAll: false })
-      });
-      if (!r.ok) {
-        const err = await r.json();
-        if (r.status === 409 && err.blockingItemIds) {
-          const allItems = (minutes?.topics || []).flatMap(t => t.actionItems || []);
-          const lines = err.blockingItemIds.map(id => {
-            const found = allItems.find(a => a.id === id);
-            return found ? `• ${found.title}` : `• ${id.slice(0, 8)}…`;
-          }).join('\n');
-          alert(`Cannot finalize — unresolved items on non-recurring topics:\n\n${lines}\n\nMark each item Done, or Defer it (deferring promotes its Adhoc topic to Recurring).`);
-        } else {
-          alert(`Error: ${err.title || r.statusText}`);
+  function finalizeMeeting() {
+    KeeperUser.openDialog({
+      title: 'Finalize meeting',
+      message: 'Finalize this meeting? Task definitions will become immutable (you can still mark open items done or add post-meeting notes).',
+      submitLabel: 'Finalize meeting',
+      variant: 'success',
+      async onSubmit() {
+        const r = await fetch(`${API}/minutes/${minutesId}/finalize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notifyResponsibles: false, notifyAll: false }),
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          if (r.status === 409 && err.title === 'NO_ATTENDEES') {
+            throw new Error('Cannot finalize — at least one attendee must be recorded.\n\nClick a participant pill in the banner to mark who attended, or use Cancel / Abandon if the meeting did not take place.');
+          }
+          if (r.status === 409 && err.blockingItemIds) {
+            const allItems = (minutes?.topics || []).flatMap(t => t.actionItems || []);
+            const lines = err.blockingItemIds.map(id => {
+              const found = allItems.find(a => a.id === id);
+              return found ? `• ${found.title}` : `• ${id.slice(0, 8)}…`;
+            }).join('\n');
+            throw new Error(`Cannot finalize — unresolved items on non-recurring topics:\n\n${lines}\n\nMark each item Done, or Defer it (deferring promotes its Adhoc topic to Recurring).`);
+          }
+          throw new Error(err.detail || err.title || r.statusText);
         }
-        return;
-      }
-      loadMinutes(minutesId);
-    } catch(e) {
-      alert('Could not finalize: ' + e.message);
-    }
+        await loadMinutes(minutesId);
+      },
+    });
   }
 
-  async function abandonMeeting() {
-    const note = prompt('Reason for abandoning (required):');
-    if (!note || !note.trim()) return;
-    try {
-      const r = await fetch(`${API}/minutes/${minutesId}/abandon`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note: note.trim() })
-      });
-      if (!r.ok) throw new Error(await r.text());
-      loadMinutes(minutesId);
-    } catch(e) {
-      alert('Could not abandon: ' + e.message);
-    }
+  function abandonMeeting() {
+    KeeperUser.openDialog({
+      title: 'Cancel / Abandon meeting',
+      message: 'This is irreversible. Record the reason so it stays on the timeline.',
+      submitLabel: 'Cancel / Abandon',
+      variant: 'danger',
+      fields: [
+        { name: 'note', label: 'Reason (required)', type: 'textarea', placeholder: 'e.g., Meeting cancelled — rescheduled to next week', required: true },
+      ],
+      async onSubmit(values) {
+        const r = await fetch(`${API}/minutes/${minutesId}/abandon`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: values.note }),
+        });
+        if (!r.ok) throw new Error(await extractApiError(r));
+        await loadMinutes(minutesId);
+      },
+    });
   }
 
   // ── Item actions ───────────────────────────────────────────────
@@ -753,7 +994,16 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'done' })
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error(await extractApiError(r));
+      // Auto-dismiss any active personal reminder for this completed item
+      try {
+        const remRes = await fetch(`${KEEPER}/reminders`);
+        if (remRes.ok) {
+          const rems = await remRes.json();
+          const match = rems.find(rem => rem.actionItemId === itemId);
+          if (match) await fetch(`${KEEPER}/reminders/${match.id}`, { method: 'DELETE' });
+        }
+      } catch {}
       loadMinutes(minutesId);
     } catch(e) {
       alert('Could not mark done: ' + e.message);
@@ -768,10 +1018,21 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'deferred' })
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error(await extractApiError(r));
       loadMinutes(minutesId);
     } catch(e) {
       alert('Could not defer: ' + e.message);
+    }
+  }
+
+  async function extractApiError(r) {
+    const raw = await r.text().catch(() => '');
+    if (!raw) return `${r.status} ${r.statusText}`;
+    try {
+      const obj = JSON.parse(raw);
+      return obj.detail || obj.title || raw;
+    } catch {
+      return raw;
     }
   }
 
@@ -785,53 +1046,75 @@
 
   function hideMenus() { itemCtx.classList.remove('visible'); }
 
-  async function showTopicCtx(e, topicId) {
+  function showTopicCtx(e, topicId) {
     e.preventDefault(); e.stopPropagation();
     hideMenus();
     const topic = (minutes?.topics || []).find(t => t.id === topicId);
     if (!topic) return;
     if (minutes.status !== 'Draft') {
-      alert('Topics on finalized meetings are read-only.');
+      KeeperUser.openDialog({
+        title: topic.title,
+        message: 'Topics on finalized or abandoned meetings are read-only.',
+        submitLabel: 'OK',
+        cancelLabel: 'Close',
+      });
       return;
     }
-    const choice = prompt(
-      `Topic: ${topic.title} (${topic.type})\nChoose action:\n  1. Toggle Adhoc / Recurring\n  2. Toggle Skipped\n  3. Close / Reopen topic\n  4. Delete topic`
-    );
-    if (!choice) return;
-    try {
-      let r;
-      if (choice.trim() === '1') {
-        const nextType = topic.type === 'Recurring' ? 'Adhoc' : 'Recurring';
-        r = await fetch(`${API}/topics/${topicId}`, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: nextType })
-        });
-      } else if (choice.trim() === '2') {
-        r = await fetch(`${API}/topics/${topicId}`, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ isSkipped: !topic.isSkipped })
-        });
-      } else if (choice.trim() === '3') {
-        r = await fetch(`${API}/topics/${topicId}`, {
-          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ isOpen: !topic.isOpen })
-        });
-      } else if (choice.trim() === '4') {
-        if (!confirm(`Delete topic "${topic.title}" and its items?`)) return;
-        r = await fetch(`${API}/topics/${topicId}`, { method: 'DELETE' });
-      } else {
-        return;
-      }
-      if (!r.ok) throw new Error(await r.text());
-      loadMinutes(minutesId);
-    } catch (err) {
-      alert('Topic action failed: ' + err.message);
-    }
+    const nextType = topic.type === 'Recurring' ? 'Adhoc' : 'Recurring';
+    KeeperUser.openDialog({
+      title: `Topic: ${topic.title}`,
+      submitLabel: 'Apply',
+      fields: [
+        {
+          name: 'action',
+          label: 'Action',
+          type: 'select',
+          value: 'type',
+          options: [
+            { value: 'type', label: `Change type to ${nextType}` },
+            { value: 'skip', label: topic.isSkipped ? 'Unmark skipped' : 'Mark skipped' },
+            { value: 'open', label: topic.isOpen ? 'Close topic' : 'Reopen topic' },
+            { value: 'delete', label: 'Delete topic and its items' },
+          ],
+        },
+      ],
+      async onSubmit(values) {
+        let r;
+        if (values.action === 'type') {
+          r = await fetch(`${API}/topics/${topicId}`, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: nextType }),
+          });
+        } else if (values.action === 'skip') {
+          r = await fetch(`${API}/topics/${topicId}`, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isSkipped: !topic.isSkipped }),
+          });
+        } else if (values.action === 'open') {
+          r = await fetch(`${API}/topics/${topicId}`, {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ isOpen: !topic.isOpen }),
+          });
+        } else if (values.action === 'delete') {
+          r = await fetch(`${API}/topics/${topicId}`, { method: 'DELETE' });
+        }
+        if (r && !r.ok && r.status !== 204) throw new Error(await extractApiError(r));
+        await loadMinutes(minutesId);
+      },
+    });
   }
 
   function showItemCtx(e, itemId) {
     e.preventDefault(); e.stopPropagation();
     ctxItemId = itemId; hideMenus();
+    const isDraft = minutes?.status === 'Draft';
+    const isFinal = minutes?.status === 'Finalized';
+    const item = (minutes?.topics || []).flatMap(t => t.actionItems || []).find(a => a.id === itemId);
+    const st = (item?.status || '').toLowerCase();
+    const doneEl = document.getElementById('ctx-done-item');
+    const deferEl = document.getElementById('ctx-defer-item');
+    if (doneEl)  doneEl.style.display  = ((isDraft || isFinal) && st === 'open') ? 'flex' : 'none';
+    if (deferEl) deferEl.style.display = (isDraft && st === 'open') ? 'flex' : 'none';
     const wEl = document.getElementById('ctx-watch-item');
     if (wEl) {
       wEl.innerHTML = watchedSet.has(itemId)
@@ -860,49 +1143,59 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenus(); });
 
   // ── Date utilities ─────────────────────────────────────────────
+  function isValidIsoDate(str) {
+    if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
   function parseLocalDate(str) {
     if (!str) return null;
-    // ISO datetime string — use as-is
-    if (str.includes('T')) return new Date(str);
-    // Date-only string — parse without UTC shift
-    const [y,m,d] = str.split('-').map(Number);
-    const dt = new Date(y, m-1, d); dt.setHours(0,0,0,0); return dt;
+    const datePart = String(str).split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      const [y,m,d] = datePart.split('-').map(Number);
+      const dt = new Date(y, m-1, d); dt.setHours(0,0,0,0); return dt;
+    }
+    return new Date(str);
   }
 
   function classifyDue(dateStr) {
     if (!dateStr) return 'no-date';
     const due  = parseLocalDate(dateStr);
     due.setHours(0,0,0,0);
-    const diff = Math.floor((due - TODAY) / 86400000);
+    const diff = Math.round((due - TODAY) / 86400000);
     if (diff <= 0) return 'overdue';
     if (diff <= 7) return 'due-soon';
     return 'on-track';
   }
 
-  function formatDue(dateStr) {
+  function formatDue(dateStr, isFinished = false) {
     if (!dateStr) return '';
     const due  = parseLocalDate(dateStr);
     due.setHours(0,0,0,0);
-    const diff = Math.floor((due - TODAY) / 86400000);
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const yr = due.getFullYear() !== TODAY.getFullYear() ? `, ${due.getFullYear()}` : '';
+    if (isFinished) return `${months[due.getMonth()]} ${due.getDate()}${yr}`;
+    const diff = Math.round((due - TODAY) / 86400000);
     if (diff === 0)  return 'due today';
     if (diff === 1)  return 'tomorrow';
     if (diff === -1) return 'yesterday · overdue';
     if (diff < 0)   return `${Math.abs(diff)} days ago · overdue`;
     if (diff <= 7)  return `in ${diff} days`;
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return `${months[due.getMonth()]} ${due.getDate()}`;
+    return `${months[due.getMonth()]} ${due.getDate()}${yr}`;
   }
 
   function formatDateShort(str) {
-    const d = new Date(str);
+    const d = parseLocalDate(str);
     const days   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
   }
 
   function relativeDate(str) {
-    const d = new Date(str); d.setHours(0,0,0,0);
-    const diff = Math.floor((d - TODAY) / 86400000);
+    const d = parseLocalDate(str); d.setHours(0,0,0,0);
+    const diff = Math.round((d - TODAY) / 86400000);
     if (diff === 0)  return 'today';
     if (diff === -1) return 'yesterday';
     if (diff < 0)   return `${Math.abs(diff)} days ago`;

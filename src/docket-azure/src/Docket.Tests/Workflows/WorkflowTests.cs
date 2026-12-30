@@ -178,7 +178,9 @@ public class FullMeetingCycleWorkflowTests : WorkflowTestBase
 
         actionItem.Status.Should().Be("Open");
 
-        // --- Step 4: Finalize the first meeting ---
+        // --- Step 4: Record attendee and finalize the first meeting ---
+        await Post($"/minutes/{meeting1.Id}/attendees",
+            new { userId = StubCurrentUserService.StubUserId });
         var finalized1 = await PostAndDeserialize<MinutesDto>(
             $"/minutes/{meeting1.Id}/finalize",
             new { notifyResponsibles = false, notifyAll = false });
@@ -278,7 +280,9 @@ public class PreCreationGateWorkflowTests : WorkflowTestBase
         var draft = await PostAndDeserialize<MinutesDto>("/minutes",
             new { seriesId = series.Id, scheduledFor = DateTimeOffset.UtcNow.AddDays(-7) });
 
-        // Finalize the draft
+        // Record attendee and finalize the draft
+        await Post($"/minutes/{draft.Id}/attendees",
+            new { userId = StubCurrentUserService.StubUserId });
         await PostAndDeserialize<MinutesDto>(
             $"/minutes/{draft.Id}/finalize",
             new { notifyResponsibles = false, notifyAll = false });
@@ -462,6 +466,7 @@ public class SeriesArchivalWorkflowTests : WorkflowTestBase
         // See ADR-006  for rationale on why we block finalize on open items for non-recurring meetings     
         await Patch($"/action-items/{openItem1.Id}", new { status = "Deferred" });
 
+        await Post($"/minutes/{meeting1.Id}/attendees", new { userId = StubCurrentUserService.StubUserId });
         await PostAndDeserialize<MinutesDto>(
             $"/minutes/{meeting1.Id}/finalize",
             new { notifyResponsibles = false, notifyAll = false });
@@ -481,6 +486,7 @@ public class SeriesArchivalWorkflowTests : WorkflowTestBase
         // See ADR-006  for rationale on why we block finalize on non-recurring meetings     
         await Patch($"/action-items/{openItem2.Id}", new { status = "Deferred" });
 
+        await Post($"/minutes/{meeting2.Id}/attendees", new { userId = StubCurrentUserService.StubUserId });
         await PostAndDeserialize<MinutesDto>(
             $"/minutes/{meeting2.Id}/finalize",
             new { notifyResponsibles = false, notifyAll = false });
@@ -543,5 +549,173 @@ public class SeriesArchivalWorkflowTests : WorkflowTestBase
 
         updateResponse.StatusCode.Should().Be(HttpStatusCode.Conflict,
             "archived series must reject modifications");
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Workflow 5: Post-finalization task completion (ADR-009)
+// ---------------------------------------------------------------------------
+
+public class PostFinalizationCompletionWorkflowTests : WorkflowTestBase
+{
+    public PostFinalizationCompletionWorkflowTests(WorkflowTestFactory factory) : base(factory) { }
+
+    [Fact]
+    public async Task FinalizedMinutes_StatusOnlyDone_SucceedsAndDoesNotCarryForward()
+    {
+        var series = await PostAndDeserialize<SeriesDto>("/series",
+            new { name = "ADR-009 Completion Series" });
+
+        var meeting1 = await PostAndDeserialize<MinutesDto>("/minutes",
+            new { seriesId = series.Id, scheduledFor = DateTimeOffset.UtcNow.AddDays(-7) });
+
+        var topic = await PostAndDeserialize<TopicDto>(
+            $"/minutes/{meeting1.Id}/topics",
+            new { title = "Recurring Deliverables", type = "Recurring" });
+
+        var completedBetweenMeetings = await PostAndDeserialize<ActionItemDto>(
+            $"/topics/{topic.Id}/action-items",
+            new { title = "Finish between meetings", responsibleId = StubCurrentUserService.StubUserId });
+
+        var stillOpen = await PostAndDeserialize<ActionItemDto>(
+            $"/topics/{topic.Id}/action-items",
+            new { title = "Carry to next meeting", responsibleId = StubCurrentUserService.StubUserId });
+
+        await Post($"/minutes/{meeting1.Id}/attendees", new { userId = StubCurrentUserService.StubUserId });
+        await PostAndDeserialize<MinutesDto>(
+            $"/minutes/{meeting1.Id}/finalize",
+            new { notifyResponsibles = false, notifyAll = false });
+
+        // Status-only Open -> Done succeeds on finalized minutes
+        var doneResp = await Patch($"/action-items/{completedBetweenMeetings.Id}", new { status = "done" });
+        doneResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        var doneItem = await GetAndDeserialize<ActionItemDto>($"/action-items/{completedBetweenMeetings.Id}");
+        doneItem.Status.Should().Be("Done");
+
+        // Next meeting carries forward only the still-open item, not the completed one
+        var meeting2 = await PostAndDeserialize<MinutesDto>("/minutes",
+            new { seriesId = series.Id, scheduledFor = DateTimeOffset.UtcNow });
+        var m2Topics = await GetAndDeserialize<List<TopicDto>>($"/minutes/{meeting2.Id}/topics");
+        var carriedItems = m2Topics.SelectMany(t => t.ActionItems).ToList();
+        carriedItems.Should().ContainSingle(a => a.Title == "Carry to next meeting");
+        carriedItems.Should().NotContain(a => a.Title == "Finish between meetings");
+
+        // Historical carried-forward copy (now Deferred) cannot be marked Done out of order
+        var carriedOrigResp = await Patch($"/action-items/{stillOpen.Id}", new { status = "done" });
+        carriedOrigResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var carriedOrigProblem = await carriedOrigResp.Content.ReadFromJsonAsync<ProblemDto>();
+        carriedOrigProblem!.Title.Should().Be("INVALID_STATUS_TRANSITION");
+    }
+
+    [Fact]
+    public async Task FinalizedMinutes_DefinitionEditsAndDefer_RemainBlockedWith409()
+    {
+        var series = await PostAndDeserialize<SeriesDto>("/series",
+            new { name = "ADR-009 Immutability Series" });
+
+        var meeting = await PostAndDeserialize<MinutesDto>("/minutes",
+            new { seriesId = series.Id, scheduledFor = DateTimeOffset.UtcNow.AddDays(-2) });
+
+        var topic = await PostAndDeserialize<TopicDto>(
+            $"/minutes/{meeting.Id}/topics",
+            new { title = "Ops", type = "Recurring" });
+
+        var item = await PostAndDeserialize<ActionItemDto>(
+            $"/topics/{topic.Id}/action-items",
+            new { title = "Immutable title", responsibleId = StubCurrentUserService.StubUserId });
+
+        await Post($"/minutes/{meeting.Id}/attendees", new { userId = StubCurrentUserService.StubUserId });
+        await PostAndDeserialize<MinutesDto>(
+            $"/minutes/{meeting.Id}/finalize",
+            new { notifyResponsibles = false, notifyAll = false });
+
+        // Title edit -> 409 MINUTES_FINALIZED
+        var titleResp = await Patch($"/action-items/{item.Id}", new { title = "Sneaky rename" });
+        titleResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await titleResp.Content.ReadFromJsonAsync<ProblemDto>())!.Title.Should().Be("MINUTES_FINALIZED");
+
+        // Combined title + status=done -> 409 MINUTES_FINALIZED
+        var comboResp = await Patch($"/action-items/{item.Id}", new { title = "Rename and done", status = "done" });
+        comboResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await comboResp.Content.ReadFromJsonAsync<ProblemDto>())!.Title.Should().Be("MINUTES_FINALIZED");
+
+        // Defer on finalized minutes -> 409 MINUTES_FINALIZED
+        var deferResp = await Patch($"/action-items/{item.Id}", new { status = "deferred" });
+        deferResp.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await deferResp.Content.ReadFromJsonAsync<ProblemDto>())!.Title.Should().Be("MINUTES_FINALIZED");
+    }
+
+    [Fact]
+    public async Task AbandonedMinutes_StatusDone_RemainsBlockedWith422()
+    {
+        var series = await PostAndDeserialize<SeriesDto>("/series",
+            new { name = "ADR-009 Abandoned Series" });
+
+        var meeting = await PostAndDeserialize<MinutesDto>("/minutes",
+            new { seriesId = series.Id, scheduledFor = DateTimeOffset.UtcNow.AddDays(-1) });
+
+        var topic = await PostAndDeserialize<TopicDto>(
+            $"/minutes/{meeting.Id}/topics",
+            new { title = "Cancelled", type = "Recurring" });
+
+        var item = await PostAndDeserialize<ActionItemDto>(
+            $"/topics/{topic.Id}/action-items",
+            new { title = "Never happened", responsibleId = StubCurrentUserService.StubUserId });
+
+        await PostAndDeserialize<MinutesDto>(
+            $"/minutes/{meeting.Id}/abandon",
+            new { note = "Meeting cancelled" });
+
+        var resp = await Patch($"/action-items/{item.Id}", new { status = "done" });
+        resp.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await resp.Content.ReadFromJsonAsync<ProblemDto>())!.Title.Should().Be("MINUTES_ABANDONED");
+    }
+
+    [Fact]
+    public async Task AttendanceGateAndBidirectionalInAbsentiaSync_Adr010()
+    {
+        var series = await PostAndDeserialize<SeriesDto>("/series",
+            new { name = "ADR-010 Attendance Sync Series" });
+
+        var meeting = await PostAndDeserialize<MinutesDto>("/minutes",
+            new { seriesId = series.Id, scheduledFor = DateTimeOffset.UtcNow });
+
+        var topic = await PostAndDeserialize<TopicDto>(
+            $"/minutes/{meeting.Id}/topics",
+            new { title = "Agenda", type = "Recurring" });
+
+        // Item created before attendance is recorded starts with assignedInAbsentia = true
+        var created = await PostAndDeserialize<JsonElement>(
+            $"/topics/{topic.Id}/action-items",
+            new { title = "Agenda item", responsibleId = StubCurrentUserService.StubUserId });
+        var itemId = created.GetProperty("id").GetGuid();
+        created.GetProperty("assignedInAbsentia").GetBoolean().Should().BeTrue();
+
+        // Finalize with 0 attendees -> 409 NO_ATTENDEES
+        var blocked = await Post($"/minutes/{meeting.Id}/finalize", new { });
+        blocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await blocked.Content.ReadFromJsonAsync<ProblemDto>())!.Title.Should().Be("NO_ATTENDEES");
+
+        // Mark attendee present -> existing item flips to assignedInAbsentia = false
+        var addResp = await Post($"/minutes/{meeting.Id}/attendees",
+            new { userId = StubCurrentUserService.StubUserId });
+        addResp.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var afterPresent = await GetAndDeserialize<JsonElement>($"/action-items/{itemId}");
+        afterPresent.GetProperty("assignedInAbsentia").GetBoolean().Should().BeFalse();
+
+        // Remove attendee (left early) -> existing item flips back to assignedInAbsentia = true
+        var delResp = await Client.DeleteAsync(
+            $"/minutes/{meeting.Id}/attendees/{StubCurrentUserService.StubUserId}");
+        delResp.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var afterLeft = await GetAndDeserialize<JsonElement>($"/action-items/{itemId}");
+        afterLeft.GetProperty("assignedInAbsentia").GetBoolean().Should().BeTrue();
+
+        // Re-add attendee -> Finalize now succeeds
+        await Post($"/minutes/{meeting.Id}/attendees",
+            new { userId = StubCurrentUserService.StubUserId });
+        var finResp = await Post($"/minutes/{meeting.Id}/finalize", new { });
+        finResp.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }

@@ -49,6 +49,7 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
             MinutesFinalizedException    => StatusCodes.Status409Conflict,
             InvalidStatusTransitionException => StatusCodes.Status409Conflict,
             UnresolvedNonRecurringItemsException => StatusCodes.Status409Conflict,
+            NoAttendeesException         => StatusCodes.Status409Conflict,
             _                            => StatusCodes.Status422UnprocessableEntity
         };
 

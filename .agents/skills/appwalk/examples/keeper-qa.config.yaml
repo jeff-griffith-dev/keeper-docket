@@ -1,0 +1,34 @@
+version: 1
+url: http://127.0.0.1:3001/app/attention
+provider: anthropic
+model: claude-sonnet-4-6
+output: ./appwalk-output
+maxSteps: 20
+screenshots: false
+safety:
+  allowDestructive: true
+  # Block transcript extraction by default so personas do not trigger extra Keeper LLM calls.
+  block:
+    - http://127.0.0.1:3001/keeper/proposals
+runs:
+  - name: Newcomer core flow
+    persona: noah
+    scope: Browse What's New, open Series, open a meeting, add an item prefixed with AW, add a note, and watch or set a reminder.
+  - name: Counts and status math
+    persona: audrey
+    scope: Verify counts across What's New, Series, and Minutes after adding, completing, and deferring items prefixed with AW.
+  - name: Dates and reminders across timezones
+    persona: theo
+    scope: Check due-date labels across What's New, Minutes, and Item pages, and test creating and snoozing reminders (+1d, +3d).
+  - name: State propagation
+    persona: tara
+    scope: Create or update items, finalize a meeting, carry forward open items into a next meeting, and check downstream updates.
+  - name: Mobile and touch layout
+    persona: mia
+    scope: Check layout fit and button reachability on What's New, Series, Minutes, and Item pages on phone and tablet viewports.
+  - name: Keyboard accessibility
+    persona: kai
+    scope: Navigate What's New, Series, Minutes, and Item pages using only Tab, Enter, and Escape, including opening modals and saving notes or reminders.
+  - name: Bad inputs and rapid clicks
+    persona: freddie
+    scope: Test invalid date formats, past reminder dates, special characters/HTML in titles and notes, and rapid double-clicking Add note.

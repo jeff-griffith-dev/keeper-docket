@@ -119,6 +119,11 @@
     .row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .spacer { margin-left: auto; }
     .empty { font-size: 13px; color: var(--text-muted); padding: 16px 0; text-align: center; }
+    @media (max-width: 900px) {
+      .main { padding: 16px 12px; gap: 14px; }
+      .grid-2, .meta-bar, .item-grid, .item-grid-2 { grid-template-columns: 1fr; }
+      .panel { padding: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -535,20 +540,26 @@
     return true;
   }
 
-  async function quickCreateUser() {
-    const displayName = prompt('Display name (e.g. Sarah Chen):');
-    if (!displayName || !displayName.trim()) return;
-    const email = prompt('Email address:');
-    if (!email || !email.trim()) return;
-    const r = await fetch(`${API}/users`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ displayName: displayName.trim(), email: email.trim() }),
+  function quickCreateUser() {
+    KeeperUser.openDialog({
+      title: '+ New User',
+      submitLabel: 'Create user',
+      fields: [
+        { name: 'displayName', label: 'Display name', placeholder: 'e.g., Sarah Chen', required: true },
+        { name: 'email', label: 'Email address', type: 'email', placeholder: 'sarah@example.com', required: true },
+      ],
+      async onSubmit(values) {
+        const r = await fetch(`${API}/users`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ displayName: values.displayName, email: values.email }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        await loadUsers();
+        renderEditor();
+        showBanner(`Created user ${esc(values.displayName)}. Remember to also add them as a series participant before assigning items.`);
+      },
     });
-    if (!r.ok) { showBanner('Could not create user: ' + esc(await r.text()), 'err'); return; }
-    await loadUsers();
-    renderEditor();
-    showBanner(`Created user ${esc(displayName.trim())}. Remember to also add them as a series participant before assigning items.`);
   }
 
   async function commitProposal() {
@@ -574,14 +585,21 @@
     renderEditor();
   }
 
-  async function discardProposal() {
-    if (!confirm('Discard this staged proposal? Nothing was written to Docket.')) return;
-    const r = await fetch(`${KEEPER}/proposals/${activeProposal.id}/discard`, { method: 'POST' });
-    if (!r.ok) { showBanner('Could not discard proposal.', 'err'); return; }
-    activeProposal = null;
-    showBanner('Proposal discarded.');
-    await loadProposals();
-    renderEditor();
+  function discardProposal() {
+    KeeperUser.openDialog({
+      title: 'Discard staged proposal',
+      message: 'Discard this staged proposal? Nothing was written to Docket.',
+      submitLabel: 'Discard proposal',
+      variant: 'danger',
+      async onSubmit() {
+        const r = await fetch(`${KEEPER}/proposals/${activeProposal.id}/discard`, { method: 'POST' });
+        if (!r.ok) throw new Error('Could not discard proposal.');
+        activeProposal = null;
+        showBanner('Proposal discarded.');
+        await loadProposals();
+        renderEditor();
+      },
+    });
   }
 
   function initials(name) { return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2); }

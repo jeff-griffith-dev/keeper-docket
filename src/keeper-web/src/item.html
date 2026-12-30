@@ -56,8 +56,8 @@
 
     /* banner */
     .item-banner{padding:20px 28px 16px;border-bottom:1px solid var(--border);background:var(--bg-surface);display:flex;flex-direction:column;gap:12px;}
-    .item-header-row{display:flex;align-items:flex-start;gap:16px;}
-    .item-title-block{flex:1;min-width:0;}
+    .item-header-row{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;}
+    .item-title-block{flex:1 1 280px;min-width:0;}
     .item-title{font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.3;}
     .item-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;}
     .item-meta-tag{font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);}
@@ -123,6 +123,7 @@
 
     .tl-node-header{display:flex;align-items:center;gap:14px;padding:10px 0 8px;cursor:pointer;}
     .tl-node-header:hover .tl-meeting-name{color:var(--accent);}
+    .tl-node-header:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--radius);}
     .tl-dot-wrap{width:24px;flex-shrink:0;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;}
     .tl-dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--bg);flex-shrink:0;}
     .tl-dot.origin  {background:var(--carry-color);box-shadow:0 0 8px var(--carry-color);}
@@ -178,10 +179,34 @@
     .note-cancel-btn:hover{background:var(--bg-hover);color:var(--text-primary);}
     .note-submit-btn{padding:5px 14px;border-radius:var(--radius);font-size:12px;font-family:var(--font-mono);background:var(--accent);color:white;transition:background .1s;}
     .note-submit-btn:hover{background:#3a8eef;}
+    .note-submit-btn:disabled,.btn:disabled{opacity:.45;cursor:not-allowed;}
 
     .state-message{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:12px;color:var(--text-muted);}
     .state-icon{font-size:32px;opacity:.4;}
     .state-text{font-size:13px;font-family:var(--font-mono);}
+
+    @media (max-width:900px){
+      .main{padding:0 !important;}
+      .item-banner{padding:14px 12px;gap:10px;}
+      .item-header-row{flex-direction:column;align-items:flex-start;gap:10px;}
+      .item-title-block{width:100%;}
+      .item-title{font-size:16px;word-break:break-word;}
+      .item-actions{flex-wrap:wrap;width:100%;gap:6px;}
+      .attrs-strip{gap:6px;}
+      .attr-pill{max-width:100%;flex-wrap:wrap;word-break:break-word;}
+      .inline-row{flex-direction:column;align-items:stretch;}
+      .inline-input{min-width:0 !important;width:100%;}
+      .chain-bar{flex-wrap:wrap;}
+      .content{padding:14px 12px;}
+      .section-header{flex-wrap:wrap;gap:8px;}
+      .tl-node-header{flex-wrap:wrap;gap:6px 10px;}
+      .tl-node-info{flex:1 1 calc(100% - 36px);min-width:0;}
+      .tl-meeting-name{word-break:break-word;}
+      .tl-node-body{margin-left:14px;}
+      .note-header{flex-wrap:wrap;gap:4px 8px;}
+      .note-text{word-break:break-word;}
+      .add-note-panel{margin:14px 0 0 0;}
+    }
 
     ::-webkit-scrollbar{width:6px;}
     ::-webkit-scrollbar-track{background:var(--bg);}
@@ -216,7 +241,7 @@
     <a class="nav-item active" href="/app/series"><span class="nav-icon">◫</span>Series</a>
     <a class="nav-item" href="/app/review"><span class="nav-icon">✓</span>Review Proposals</a>
     <div class="nav-section">Actions</div>
-    <a class="nav-item" href="/app/series"><span class="nav-icon">+</span>New Series</a>
+    <a class="nav-item" href="/app/series?new=1"><span class="nav-icon">+</span>New Series</a>
     <div class="sidebar-footer">
       <div class="sidebar-footer-text" id="sidebar-status">keeper v0.2.0<br>connecting…</div>
     </div>
@@ -290,10 +315,14 @@
   function render() {
     const cur     = chain[chain.length - 1];
     const origin  = chain[0];
-    const urgency = classify(cur.dueDate);
-    const pri     = KeeperUser.priorityMeta(cur.priority);
-    const stCls   = cur.status.toLowerCase();
-    const isOpen  = stCls === 'open' || stCls === 'deferred';
+    const stCls      = cur.status.toLowerCase();
+    const isFinished = stCls === 'done' || stCls === 'abandoned';
+    const urgency    = isFinished ? 'on-track' : classify(cur.dueDate);
+    const pri        = KeeperUser.priorityMeta(cur.priority);
+    const isDraftMin = cur.minutesStatus === 'Draft';
+    const isFinalMin = cur.minutesStatus === 'Finalized';
+    const canMarkDone = stCls === 'open' && (isDraftMin || isFinalMin);
+    const canDefer    = stCls === 'open' && isDraftMin;
 
     // Chain navigation bar (only if chain > 1)
     const chainBar = chain.length > 1 ? `
@@ -321,20 +350,19 @@
     const actions = `
       ${watchBtn}
       ${remBtn}
-      <button class="btn btn-ghost" onclick="openNotePanel()">+ Note</button>
-      ${isOpen ? `
-        <button class="btn btn-ghost btn-danger" onclick="deferItem()">Defer</button>
-        <button class="btn btn-success" onclick="markDone()">✓ Mark done</button>
-      ` : `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);align-self:center">
+      <button class="btn btn-ghost" id="btn-open-note" onclick="openNotePanel()">+ Note</button>
+      ${canDefer ? `<button class="btn btn-ghost btn-danger" onclick="deferItem()">Defer</button>` : ''}
+      ${canMarkDone ? `<button class="btn btn-success" onclick="markDone()">✓ Mark done</button>` : ''}
+      ${isFinished ? `<span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);align-self:center">
            ${stCls === 'done' ? '✓ Completed' : '✕ Abandoned'}
-         </span>`}
+         </span>` : ''}
     `;
 
     document.getElementById('main').innerHTML = `
       <div class="item-banner">
         <div class="item-header-row">
           <div class="item-title-block">
-            <div class="item-title">${esc(cur.title)}</div>
+            <h1 class="item-title">${esc(cur.title)}</h1>
             <div class="item-meta">
               <span class="item-meta-tag"><span class="lbl">series</span> ${esc(cur.seriesName)}</span>
               <span class="meta-sep">·</span>
@@ -347,7 +375,7 @@
           <div class="item-actions">${actions}</div>
         </div>
         <div class="attrs-strip">
-          ${cur.dueDate ? `<div class="attr-pill"><span class="al">due</span><span class="av ${urgency}">${fmtDue(cur.dueDate)}</span></div>` : ''}
+          ${cur.dueDate ? `<div class="attr-pill"><span class="al">due</span><span class="av ${urgency}">${fmtDue(cur.dueDate, isFinished)}</span></div>` : ''}
           <div class="attr-pill"><span class="al">priority</span><span class="av ${pri.cls}" style="padding:0 5px;border-radius:2px">${pri.label}</span></div>
           <div class="attr-pill"><span class="al">origin</span><span class="av">${fmtShort(origin.minutesScheduledFor)}</span></div>
           <div class="attr-pill"><span class="al">carried</span><span class="av">${chain.length === 1 ? 'first meeting' : chain.length + ' meetings'}</span></div>
@@ -371,9 +399,9 @@
             <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">Personal self-reminder (only visible to you)</span>
           </div>
           <div class="inline-row">
-            <input class="inline-input" type="date" id="remind-date-input" value="${esc(currentReminder?.remindOn || offsetLocalDate(1))}">
+            <input class="inline-input" type="date" id="remind-date-input" min="${offsetLocalDate(0)}" value="${esc(currentReminder?.remindOn || offsetLocalDate(1))}">
             <input class="inline-input" id="remind-note-input" style="flex:1;min-width:200px" placeholder="Optional personal note" value="${esc(currentReminder?.note || '')}">
-            <button class="btn btn-success" onclick="saveReminder()">Save reminder</button>
+            <button class="btn btn-success" id="remind-save-btn" onclick="saveReminder()">Save reminder</button>
             ${currentReminder ? `<button class="btn btn-danger" onclick="clearReminder()">Clear</button>` : ''}
             <button class="btn btn-ghost" onclick="toggleRemindPanel(false)">Cancel</button>
           </div>
@@ -396,7 +424,7 @@
           <textarea class="add-note-textarea" id="note-text" placeholder="What's the current status or context?"></textarea>
           <div class="add-note-footer">
             <button class="note-cancel-btn" onclick="closeNotePanel()">Cancel</button>
-            <button class="note-submit-btn" onclick="submitNote()">Add note</button>
+            <button class="note-submit-btn" id="note-submit-btn" onclick="submitNote()">Add note</button>
           </div>
         </div>
       </div>`;
@@ -411,8 +439,9 @@
       const dotCls  = isCur ? (node.status==='Done'?'resolved':'current') : isOrig ? 'origin' : 'carried';
       const bdgCls  = isCur ? 'current' : isOrig ? 'origin' : 'carried';
       const bdgLbl  = isCur ? 'Current' : isOrig ? 'Origin' : 'Carried';
-      const urg     = classify(node.dueDate);
-      const due     = node.dueDate ? fmtDue(node.dueDate) : 'no due date';
+      const nodeDone = node.status === 'Done' || node.status === 'Abandoned';
+      const urg     = nodeDone ? 'on-track' : classify(node.dueDate);
+      const due     = node.dueDate ? fmtDue(node.dueDate, nodeDone) : 'no due date';
 
       const carriedFrom = ci > 0 ? `
         <div class="tl-event">↩ Carried forward from ${fmtShort(chain[ci-1].minutesScheduledFor)}</div>` : '';
@@ -436,7 +465,9 @@
 
       return `
         <div class="tl-node" id="nd-${ci}" style="animation-delay:${di*.05}s">
-          <div class="tl-node-header" onclick="go('/app/minutes?id=${node.minutesId}')">
+          <div class="tl-node-header" tabindex="0" role="link"
+               onclick="go('/app/minutes?id=${node.minutesId}')"
+               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('/app/minutes?id=${node.minutesId}');}">
             <div class="tl-dot-wrap"><span class="tl-dot ${dotCls}"></span></div>
             <div class="tl-node-info">
               <div class="tl-meeting-name">${esc(node.seriesName)} · ${esc(node.topicTitle)}</div>
@@ -480,9 +511,16 @@
     document.getElementById('note-text').value = '';
   }
 
+  let submittingNote = false;
+  let savingReminder = false;
+
   async function submitNote() {
+    if (submittingNote) return;
     const text = document.getElementById('note-text').value.trim();
     if (!text) return;
+    submittingNote = true;
+    const btn = document.getElementById('note-submit-btn');
+    if (btn) btn.disabled = true;
     try {
       const r = await fetch(`${API}/action-items/${itemId}/notes`, {
         method:'POST', headers:{'Content-Type':'application/json'},
@@ -490,20 +528,35 @@
       });
       if (!r.ok) throw new Error(await r.text());
       closeNotePanel();
-      loadHistory();
-    } catch(e) { alert('Could not add note: ' + e.message); }
+      await loadHistory();
+      document.getElementById('btn-open-note')?.focus();
+    } catch(e) {
+      alert('Could not add note: ' + e.message);
+    } finally {
+      submittingNote = false;
+      const b = document.getElementById('note-submit-btn');
+      if (b) b.disabled = false;
+    }
   }
 
-  async function markDone() {
-    if (!confirm('Mark this item as done?')) return;
-    try {
-      const r = await fetch(`${API}/action-items/${itemId}`, {
-        method:'PATCH', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ status:'done' })
-      });
-      if (!r.ok) throw new Error(await r.text());
-      loadHistory();
-    } catch(e) { alert('Could not mark done: ' + e.message); }
+  function markDone() {
+    KeeperUser.openDialog({
+      title: 'Mark item done',
+      message: 'Mark this commitment as completed? Completed items cannot be reopened.',
+      submitLabel: '✓ Mark done',
+      variant: 'success',
+      async onSubmit() {
+        const r = await fetch(`${API}/action-items/${itemId}`, {
+          method:'PATCH', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ status:'done' })
+        });
+        if (!r.ok) throw new Error(await extractApiError(r));
+        if (currentReminder?.id) {
+          await fetch(`${KEEPER}/reminders/${currentReminder.id}`, { method: 'DELETE' }).catch(() => {});
+        }
+        await loadHistory();
+      },
+    });
   }
 
   async function deferItem() {
@@ -512,9 +565,23 @@
         method:'PATCH', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ status:'deferred' })
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error(await extractApiError(r));
       loadHistory();
     } catch(e) { alert('Could not defer: ' + e.message); }
+  }
+
+  async function extractApiError(r) {
+    const raw = await r.text().catch(() => '');
+    if (!raw) return `${r.status} ${r.statusText}`;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.title === 'MINUTES_FINALIZED') {
+        return 'This meeting is finalized. Task definitions and deferrals are locked until the next meeting.';
+      }
+      return obj.detail || obj.title || raw;
+    } catch {
+      return raw;
+    }
   }
 
   function toggleWatchPanel(force) {
@@ -568,10 +635,18 @@
   }
 
   async function saveReminder() {
+    if (savingReminder) return;
     const cur = chain[chain.length - 1];
     const remindOn = (document.getElementById('remind-date-input')?.value || '').trim();
     const note = (document.getElementById('remind-note-input')?.value || '').trim();
     if (!remindOn) return;
+    if (!isValidIsoDate(remindOn) || remindOn < offsetLocalDate(0)) {
+      alert('Reminder date must be today or in the future.');
+      return;
+    }
+    savingReminder = true;
+    const btn = document.getElementById('remind-save-btn');
+    if (btn) btn.disabled = true;
     try {
       const r = await fetch(`${KEEPER}/reminders`, {
         method: 'POST',
@@ -581,7 +656,13 @@
       if (!r.ok) throw new Error(await r.text());
       await loadPersonalState(cur.id);
       render();
-    } catch (e) { showError('Could not save reminder: ' + e.message); }
+    } catch (e) {
+      showError('Could not save reminder: ' + e.message);
+    } finally {
+      savingReminder = false;
+      const b = document.getElementById('remind-save-btn');
+      if (b) b.disabled = false;
+    }
   }
 
   async function clearReminder() {
@@ -607,34 +688,46 @@
   }
   function ini(name) { return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2); }
 
+  function isValidIsoDate(str) {
+    if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
   function parseLocal(str) {
     if (!str) return null;
-    if (str.includes('T')) return new Date(str);
-    const [y,m,d] = str.split('-').map(Number);
-    const dt = new Date(y,m-1,d); dt.setHours(0,0,0,0); return dt;
+    const datePart = String(str).split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      const [y,m,d] = datePart.split('-').map(Number);
+      const dt = new Date(y,m-1,d); dt.setHours(0,0,0,0); return dt;
+    }
+    return new Date(str);
   }
   function classify(ds) {
     if (!ds) return 'no-date';
     const due = parseLocal(ds); due.setHours(0,0,0,0);
-    const diff = Math.floor((due-TODAY)/86400000);
+    const diff = Math.round((due-TODAY)/86400000);
     if (diff<=0) return 'overdue';
     if (diff<=7) return 'due-soon';
     return 'on-track';
   }
-  function fmtDue(ds) {
+  function fmtDue(ds, isFinished = false) {
     if (!ds) return 'no date';
     const due = parseLocal(ds); due.setHours(0,0,0,0);
-    const diff = Math.floor((due-TODAY)/86400000);
+    const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const yr = due.getFullYear() !== TODAY.getFullYear() ? `, ${due.getFullYear()}` : '';
+    if (isFinished) return `${M[due.getMonth()]} ${due.getDate()}${yr}`;
+    const diff = Math.round((due-TODAY)/86400000);
     if (diff===0)  return 'due today';
     if (diff===1)  return 'tomorrow';
     if (diff===-1) return 'yesterday · overdue';
     if (diff<0)    return `${Math.abs(diff)} days ago · overdue`;
     if (diff<=7)   return `in ${diff} days`;
-    const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return `${M[due.getMonth()]} ${due.getDate()}`;
+    return `${M[due.getMonth()]} ${due.getDate()}${yr}`;
   }
   function fmtShort(str) {
-    const d=new Date(str);
+    const d=parseLocal(str);
     const D=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return `${D[d.getDay()]} ${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`;

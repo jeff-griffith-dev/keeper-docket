@@ -65,7 +65,7 @@ def test_pre_creation_gate_attendees_and_abandon(client):
     assert m2.json()["previousMinutesId"] == m1["id"]
 
 
-def test_adr006_finalize_gate_adhoc_defer_promotion_and_mechanical_carry_forward(client):
+def test_adr006_finalize_gate_adhoc_defer_promotion_and_mechanical_carry_forward(client, stub_user_id):
     s, sarah, _informed, _outsider = _seed_series_with_participants(client)
     sid = s["id"]
 
@@ -80,6 +80,14 @@ def test_adr006_finalize_gate_adhoc_defer_promotion_and_mechanical_carry_forward
 
     # Apply a label to ai_defer to verify label carry-forward
     client.post(f"/action-items/{ai_defer['id']}/labels", json={"labelId": "10000000-0000-0000-0000-000000000001"})
+
+    # ADR-010: finalize with 0 attendees is blocked with 409 NO_ATTENDEES
+    fin_no_att = client.post(f"/minutes/{m1['id']}/finalize", json={})
+    assert fin_no_att.status_code == 409
+    assert fin_no_att.json()["title"] == "NO_ATTENDEES"
+
+    # Record moderator as attending (Sarah remains absent -> her items stay assignedInAbsentia=True)
+    assert client.post(f"/minutes/{m1['id']}/attendees", json={"userId": stub_user_id}).status_code == 201
 
     # Finalize blocked with 409 UNRESOLVED_ITEMS listing both open items on Adhoc topic
     fin_blocked = client.post(f"/minutes/{m1['id']}/finalize", json={"notifyResponsibles": False, "notifyAll": False})
@@ -117,6 +125,14 @@ def test_adr006_finalize_gate_adhoc_defer_promotion_and_mechanical_carry_forward
     assert ai2["status"] == "Open"
     assert ai2["assignedInAbsentia"] is False
     assert [l["name"] for l in ai2["labels"]] == ["Decision"]
+
+    # ADR-010: bidirectional assignedInAbsentia sync when adding/removing Sarah on draft m2
+    assert client.post(f"/minutes/{m2['id']}/attendees", json={"userId": sarah["id"]}).status_code == 201
+    assert client.get(f"/action-items/{ai2['id']}").json()["assignedInAbsentia"] is False
+    assert client.delete(f"/minutes/{m2['id']}/attendees/{sarah['id']}").status_code == 204
+    assert client.get(f"/action-items/{ai2['id']}").json()["assignedInAbsentia"] is True
+    assert client.post(f"/minutes/{m2['id']}/attendees", json={"userId": sarah["id"]}).status_code == 201
+    assert client.get(f"/action-items/{ai2['id']}").json()["assignedInAbsentia"] is False
 
     # Lineage history returns 2-node chain oldest -> newest
     hist = client.get(f"/action-items/{ai2['id']}/history").json()

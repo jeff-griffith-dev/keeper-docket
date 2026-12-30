@@ -322,7 +322,51 @@
 
     .item-actions { display: flex; gap: 4px; opacity: 0.25; transition: opacity 0.1s; }
     .item-row:hover .item-actions,
-    .watch-row:hover .item-actions { opacity: 1; }
+    .item-row:focus-within .item-actions,
+    .watch-row:hover .item-actions,
+    .watch-row:focus-within .item-actions { opacity: 1; }
+    .delta-row:focus-visible,
+    .item-row:focus-visible,
+    .watch-row:focus-visible,
+    .rem-title:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    @media (hover: none), (pointer: coarse) {
+      .item-actions { opacity: 1; }
+    }
+    @media (max-width: 900px) {
+      .main { padding: 16px 12px; gap: 16px; }
+      .page-header { gap: 8px 10px; }
+      .page-actions { margin-left: 0; width: 100%; flex-wrap: wrap; }
+      .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .summary-card { padding: 10px 12px; }
+      .summary-value { font-size: 22px; }
+      .section-head { padding: 10px 12px; flex-wrap: wrap; gap: 6px; }
+      .delta-row {
+        display: flex; flex-wrap: wrap; align-items: flex-start;
+        gap: 6px 10px; padding: 10px 12px;
+      }
+      .delta-body { flex: 1 1 calc(100% - 34px); min-width: 0; }
+      .delta-detail { white-space: normal; word-break: break-word; }
+      .delta-time { margin-left: auto; }
+      .rem-row, .prop-row, .watch-row {
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 6px 10px; padding: 10px 12px;
+      }
+      .rem-row .item-body { flex: 1 1 calc(100% - 32px); min-width: 0; }
+      .rem-actions { width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+      .prop-row > div:first-child { flex: 1 1 100%; min-width: 0; }
+      .prop-meta { flex-wrap: wrap; }
+      .item-row {
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 6px 8px; padding: 10px 8px;
+      }
+      .item-body { flex: 1 1 calc(100% - 20px); min-width: 0; }
+      .watch-row .item-body { flex: 1 1 100%; min-width: 0; }
+      .item-title-line { flex-wrap: wrap; }
+      .item-title { white-space: normal; word-break: break-word; }
+      .item-note-preview { white-space: normal; word-break: break-word; max-width: none; }
+      .item-actions { opacity: 1; flex-wrap: wrap; margin-left: auto; }
+      .toast { left: 12px; right: 12px; bottom: 12px; }
+    }
     .item-action-btn {
       padding: 3px 8px; border-radius: var(--radius);
       font-size: 11px; font-family: var(--font-mono);
@@ -459,7 +503,7 @@
       <span class="nav-badge warn" id="nav-proposals-badge" style="display:none">0</span>
     </a>
     <div class="nav-section">Actions</div>
-    <a class="nav-item" href="/app/series">
+    <a class="nav-item" href="/app/series?new=1">
       <span class="nav-icon">+</span>New Series
     </a>
     <div class="sidebar-footer">
@@ -554,7 +598,7 @@
     <div class="modal-footer">
       <button class="btn btn-danger" id="rem-modal-clear" style="margin-right:auto;display:none" onclick="clearModalReminder()">Clear reminder</button>
       <button class="btn btn-ghost" onclick="closeReminderModal()">Cancel</button>
-      <button class="btn btn-primary" onclick="saveModalReminder()">Save reminder</button>
+      <button class="btn btn-primary" id="rem-modal-save" onclick="saveModalReminder()">Save reminder</button>
     </div>
   </div>
 </div>
@@ -575,7 +619,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeNoteModal()">Cancel</button>
-      <button class="btn btn-primary" onclick="saveModalNote()">Add note</button>
+      <button class="btn btn-primary" id="note-modal-save" onclick="saveModalNote()">Add note</button>
     </div>
   </div>
 </div>
@@ -622,7 +666,8 @@
   async function loadBriefing() {
     const root = document.getElementById('briefing-root');
     try {
-      const r = await fetch(`${KEEPER}/whats-new`);
+      const todayParam = encodeURIComponent(offsetLocalDate(0));
+      const r = await fetch(`${KEEPER}/whats-new?today=${todayParam}`);
       if (!r.ok) {
         const txt = await r.text();
         throw new Error(`${r.status} ${txt}`);
@@ -747,7 +792,9 @@
           : '/app/series';
 
       return `
-        <div class="delta-row kind-${esc(ev.kind)}" onclick="window.location.href='${target}'">
+        <div class="delta-row kind-${esc(ev.kind)}" tabindex="0" role="link"
+             onclick="window.location.href='${target}'"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href='${target}';}">
           <span class="delta-icon">${m.icon}</span>
           <div class="delta-body">
             <div class="delta-top">
@@ -779,12 +826,22 @@
     const upcoming = briefing.reminders?.upcoming || [];
     if (dueNow.length === 0 && upcoming.length === 0) return '';
 
-    const renderRow = (r, isDue) => `
-      <div class="rem-row ${isDue ? 'due-now' : ''}">
+    const renderRow = (r, isDue) => {
+      const itemStatus = (r.itemStatus || '').toLowerCase();
+      const isFinished = itemStatus === 'done' || itemStatus === 'abandoned';
+      const statusChip = isFinished
+        ? `<span class="chip ${itemStatus === 'done' ? 'chip-ok' : ''}" style="margin-left:6px">${esc(r.itemStatus)}</span>`
+        : '';
+      const rowDueClass = isDue && !isFinished ? 'due-now' : '';
+      const itemUrl = `/app/item?id=${encodeURIComponent(r.actionItemId)}`;
+      return `
+      <div class="rem-row ${rowDueClass}" style="${isFinished ? 'opacity:0.65' : ''}">
         <span>🔔</span>
         <div class="item-body">
-          <div class="rem-title" onclick="window.location.href='/app/item?id=${encodeURIComponent(r.actionItemId)}'">
-            ${esc(r.itemTitle || 'Action item')}
+          <div class="rem-title" tabindex="0" role="link"
+               onclick="window.location.href='${itemUrl}'"
+               onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.location.href='${itemUrl}';}">
+            ${esc(r.itemTitle || 'Action item')}${statusChip}
           </div>
           <div class="item-meta">
             ${r.note ? `<span class="rem-note">${esc(r.note)}</span>` : ''}
@@ -792,13 +849,14 @@
             ${r.ownerName ? `<span class="meta-sep">·</span><span class="item-topic">${esc(r.ownerName)}</span>` : ''}
           </div>
         </div>
-        <span class="rem-date">${isDue ? 'due ' : ''}${fmtLocalDate(r.remindOn)}</span>
+        <span class="rem-date">${isDue && !isFinished ? 'due ' : ''}${fmtLocalDate(r.remindOn)}</span>
         <div class="rem-actions">
-          <button class="item-action-btn" onclick="snoozeReminder('${r.actionItemId}', 1, ${escAttr(r.note || '')})">+1d</button>
-          <button class="item-action-btn" onclick="snoozeReminder('${r.actionItemId}', 3, ${escAttr(r.note || '')})">+3d</button>
+          <button class="item-action-btn" onclick="snoozeReminder('${r.actionItemId}', 1, ${escAttr(r.note || '')}, '${esc(r.remindOn)}')">+1d</button>
+          <button class="item-action-btn" onclick="snoozeReminder('${r.actionItemId}', 3, ${escAttr(r.note || '')}, '${esc(r.remindOn)}')">+3d</button>
           <button class="item-action-btn done" onclick="dismissReminder('${r.id}')">✓ dismiss</button>
         </div>
       </div>`;
+    };
 
     return `
       <section class="section-card">
@@ -901,10 +959,13 @@
           ? `<div class="item-note-preview">↳ ${esc(item.latestNote.authorName)}: "${esc(item.latestNote.text)}"</div>`
           : '';
 
+        const itemUrl = `/app/item?id=${encodeURIComponent(item.id)}`;
         groupsHtml += `
           <div class="item-row ${def.key}"
+               tabindex="0" role="link" data-item-row="${item.id}"
                style="animation-delay:${delay * 0.02}s"
-               onclick="window.location.href='/app/item?id=${encodeURIComponent(item.id)}'"
+               onclick="window.location.href='${itemUrl}'"
+               onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();window.location.href='${itemUrl}';}"
                oncontextmenu="showContext(event,'${item.id}','${item.minutesId || ''}')">
             <span class="item-indicator ${def.key}"></span>
             <div class="item-body">
@@ -924,8 +985,8 @@
             <div class="item-actions">
               <button class="item-action-btn done" onclick="markDone(event,'${item.id}')">✓ done</button>
               <button class="item-action-btn" onclick="deferItem(event,'${item.id}')">defer</button>
-              <button class="item-action-btn" onclick="openNoteModal(event,'${item.id}')">✎</button>
-              <button class="item-action-btn" onclick="openReminderModal(event,'${item.id}')" title="Set personal reminder">🔔</button>
+              <button class="item-action-btn" data-note-trigger="${item.id}" onclick="openNoteModal(event,'${item.id}')">✎</button>
+              <button class="item-action-btn" data-rem-trigger="${item.id}" onclick="openReminderModal(event,'${item.id}')" title="Set personal reminder">🔔</button>
             </div>
           </div>`;
         delay++;
@@ -977,9 +1038,12 @@
         ? `<div class="item-note-preview">↳ ${esc(w.latestNote.authorName)}: "${esc(w.latestNote.text)}"</div>`
         : '';
 
+      const watchUrl = `/app/item?id=${encodeURIComponent(w.actionItemId)}`;
       return `
         <div class="watch-row ${w.hasUpdate ? 'has-update' : ''}"
-             onclick="window.location.href='/app/item?id=${encodeURIComponent(w.actionItemId)}'">
+             tabindex="0" role="link"
+             onclick="window.location.href='${watchUrl}'"
+             onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();window.location.href='${watchUrl}';}">
           <div class="item-body">
             <div class="item-title-line">
               <span class="item-title">${esc(w.title)}</span>
@@ -1032,17 +1096,50 @@
     }
   }
 
+  async function extractApiError(r, actionKind = '') {
+    const raw = await r.text().catch(() => '');
+    if (!raw) return `${r.status} ${r.statusText}`;
+    try {
+      const obj = JSON.parse(raw);
+      if (obj.title === 'MINUTES_FINALIZED') {
+        if (actionKind === 'defer') {
+          return 'This meeting is finalized — mark the item done if finished, or create the next meeting to defer it.';
+        }
+        return 'This meeting is finalized and its task definitions cannot be changed.';
+      }
+      return obj.detail || obj.title || raw;
+    } catch {
+      return raw;
+    }
+  }
+
+  function restoreFocusAfterRowRemoval(removedIdx) {
+    const rows = document.querySelectorAll('.item-row');
+    if (rows.length > 0) {
+      const target = rows[Math.min(removedIdx, rows.length - 1)];
+      if (target && typeof target.focus === 'function') { target.focus(); return; }
+    }
+    document.getElementById('btn-ack')?.focus();
+  }
+
   async function markDone(e, itemId) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
+    const rowsBefore = Array.from(document.querySelectorAll('.item-row'));
+    const idx = rowsBefore.findIndex(el => el.dataset.itemRow === itemId);
     try {
       const r = await fetch(`${API}/action-items/${itemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'done' }),
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error(await extractApiError(r, 'done'));
+      const activeRemId = itemLookup[itemId]?.activeReminder?.id;
+      if (activeRemId) {
+        await fetch(`${KEEPER}/reminders/${activeRemId}`, { method: 'DELETE' }).catch(() => {});
+      }
       toast('Marked done');
       await loadBriefing();
+      if (idx >= 0) restoreFocusAfterRowRemoval(idx);
     } catch (err) {
       toast('Could not mark done: ' + err.message, true);
     }
@@ -1050,15 +1147,18 @@
 
   async function deferItem(e, itemId) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
+    const rowsBefore = Array.from(document.querySelectorAll('.item-row'));
+    const idx = rowsBefore.findIndex(el => el.dataset.itemRow === itemId);
     try {
       const r = await fetch(`${API}/action-items/${itemId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'deferred' }),
       });
-      if (!r.ok) throw new Error(await r.text());
+      if (!r.ok) throw new Error(await extractApiError(r, 'defer'));
       toast('Item deferred (topic promoted to Recurring if Adhoc)');
       await loadBriefing();
+      if (idx >= 0) restoreFocusAfterRowRemoval(idx);
     } catch (err) {
       toast('Could not defer: ' + err.message, true);
     }
@@ -1087,8 +1187,11 @@
     }
   }
 
-  async function snoozeReminder(actionItemId, daysOffset, note) {
-    const target = offsetLocalDate(daysOffset);
+  async function snoozeReminder(actionItemId, daysOffset, note, currentRemindOn) {
+    const today = parseLocal(offsetLocalDate(0));
+    const current = parseLocal(currentRemindOn);
+    const base = (current && current > today) ? current : today;
+    const target = offsetFromDate(base, daysOffset);
     try {
       const r = await fetch(`${KEEPER}/reminders`, {
         method: 'POST',
@@ -1106,26 +1209,36 @@
   // ── Reminder Modal ─────────────────────────────────────────────
   let modalRemItemId = null;
   let modalRemId = null;
+  let savingReminder = false;
+  let lastRemTriggerItemId = null;
 
   function openReminderModal(e, itemId) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
     const ctx = itemLookup[itemId] || { id: itemId, title: 'Action item' };
     modalRemItemId = itemId;
+    lastRemTriggerItemId = itemId;
     modalRemId = ctx.activeReminder ? ctx.activeReminder.id : null;
     document.getElementById('rem-modal-item-title').textContent = ctx.title;
-    document.getElementById('rem-modal-date').value =
+    const dateInput = document.getElementById('rem-modal-date');
+    dateInput.min = offsetLocalDate(0);
+    dateInput.value =
       ctx.activeReminder ? ctx.activeReminder.remindOn : offsetLocalDate(1);
     document.getElementById('rem-modal-note').value =
       ctx.activeReminder?.note || '';
     document.getElementById('rem-modal-clear').style.display = modalRemId ? '' : 'none';
     document.getElementById('reminder-modal').classList.add('visible');
-    document.getElementById('rem-modal-date').focus();
+    dateInput.focus();
   }
 
-  function closeReminderModal() {
+  function closeReminderModal(restoreFocus = true) {
+    const wasOpen = document.getElementById('reminder-modal').classList.contains('visible');
     document.getElementById('reminder-modal').classList.remove('visible');
+    const returnItemId = lastRemTriggerItemId;
     modalRemItemId = null;
     modalRemId = null;
+    if (wasOpen && restoreFocus && returnItemId) {
+      restoreItemFocus(returnItemId, 'rem');
+    }
   }
 
   function setQuickRemindDate(days) {
@@ -1133,9 +1246,18 @@
   }
 
   async function saveModalReminder() {
+    if (savingReminder) return;
     const remindOn = document.getElementById('rem-modal-date').value.trim();
     const note = document.getElementById('rem-modal-note').value.trim();
     if (!remindOn) { toast('Pick a reminder date', true); return; }
+    if (!isValidIsoDate(remindOn) || remindOn < offsetLocalDate(0)) {
+      toast('Reminder date must be today or in the future', true);
+      return;
+    }
+    savingReminder = true;
+    const saveBtn = document.getElementById('rem-modal-save');
+    if (saveBtn) saveBtn.disabled = true;
+    const returnItemId = modalRemItemId;
     try {
       const r = await fetch(`${KEEPER}/reminders`, {
         method: 'POST',
@@ -1143,42 +1265,61 @@
         body: JSON.stringify({ actionItemId: modalRemItemId, remindOn, note: note || null }),
       });
       if (!r.ok) throw new Error(await r.text());
-      closeReminderModal();
+      closeReminderModal(false);
       toast(`Reminder set for ${remindOn}`);
       await loadBriefing();
+      if (returnItemId) restoreItemFocus(returnItemId, 'rem');
     } catch (err) {
       toast('Could not save reminder: ' + err.message, true);
+    } finally {
+      savingReminder = false;
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
   async function clearModalReminder() {
     if (!modalRemId) return;
     const rid = modalRemId;
-    closeReminderModal();
+    const returnItemId = modalRemItemId;
+    closeReminderModal(false);
     await dismissReminder(rid);
+    if (returnItemId) restoreItemFocus(returnItemId, 'rem');
   }
 
   // ── Note Modal ─────────────────────────────────────────────────
   let modalNoteItemId = null;
+  let savingNote = false;
+  let lastNoteTriggerItemId = null;
 
   function openNoteModal(e, itemId) {
     if (e) { e.preventDefault(); e.stopPropagation(); }
     const ctx = itemLookup[itemId] || { id: itemId, title: 'Action item' };
     modalNoteItemId = itemId;
+    lastNoteTriggerItemId = itemId;
     document.getElementById('note-modal-item-title').textContent = ctx.title;
     document.getElementById('note-modal-text').value = '';
     document.getElementById('note-modal').classList.add('visible');
     document.getElementById('note-modal-text').focus();
   }
 
-  function closeNoteModal() {
+  function closeNoteModal(restoreFocus = true) {
+    const wasOpen = document.getElementById('note-modal').classList.contains('visible');
     document.getElementById('note-modal').classList.remove('visible');
+    const returnItemId = lastNoteTriggerItemId;
     modalNoteItemId = null;
+    if (wasOpen && restoreFocus && returnItemId) {
+      restoreItemFocus(returnItemId, 'note');
+    }
   }
 
   async function saveModalNote() {
+    if (savingNote) return;
     const text = document.getElementById('note-modal-text').value.trim();
     if (!text) return;
+    savingNote = true;
+    const saveBtn = document.getElementById('note-modal-save');
+    if (saveBtn) saveBtn.disabled = true;
+    const returnItemId = modalNoteItemId;
     try {
       const r = await fetch(`${API}/action-items/${modalNoteItemId}/notes`, {
         method: 'POST',
@@ -1186,11 +1327,23 @@
         body: JSON.stringify({ text }),
       });
       if (!r.ok) throw new Error(await r.text());
-      closeNoteModal();
+      closeNoteModal(false);
       toast('Note added');
       await loadBriefing();
+      if (returnItemId) restoreItemFocus(returnItemId, 'note');
     } catch (err) {
       toast('Could not add note: ' + err.message, true);
+    } finally {
+      savingNote = false;
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  function restoreItemFocus(itemId, kind) {
+    const trigger = document.querySelector(`[data-${kind}-trigger="${itemId}"]`)
+      || document.querySelector(`[data-item-row="${itemId}"]`);
+    if (trigger && typeof trigger.focus === 'function') {
+      trigger.focus();
     }
   }
 
@@ -1238,14 +1391,25 @@
     return dt;
   }
 
-  function offsetLocalDate(days) {
-    const dt = new Date();
-    dt.setHours(0, 0, 0, 0);
+  function isValidIsoDate(str) {
+    if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
+  function offsetFromDate(baseDate, days) {
+    const dt = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
     dt.setDate(dt.getDate() + days);
     const y = dt.getFullYear();
     const m = String(dt.getMonth() + 1).padStart(2, '0');
     const d = String(dt.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
+  }
+
+  function offsetLocalDate(days) {
+    const now = new Date();
+    return offsetFromDate(now, days);
   }
 
   function formatDue(dueStr, todayStr) {
@@ -1258,15 +1422,15 @@
     if (diff === -1) return 'yesterday · overdue';
     if (diff < 0)    return `${Math.abs(diff)}d overdue`;
     if (diff <= 7)   return `in ${diff}d`;
-    const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return `${M[due.getMonth()]} ${due.getDate()}`;
+    return fmtLocalDate(dueStr);
   }
 
   function fmtLocalDate(str) {
     const d = parseLocal(str);
     if (!d) return str || '';
     const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    return `${M[d.getMonth()]} ${d.getDate()}`;
+    const yr = d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : '';
+    return `${M[d.getMonth()]} ${d.getDate()}${yr}`;
   }
 
   function fmtRelativeTime(isoStr) {

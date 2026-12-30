@@ -65,6 +65,7 @@ def test_notes_phase_author_hydration_source_cycle_guard_and_dev_identity(client
     ).status_code == 403
 
     # Finalize m1 -> subsequent note is PostMeeting phase
+    assert client.post(f"/minutes/{m1['id']}/attendees", json={"userId": stub_user_id}).status_code == 201
     assert client.post(f"/minutes/{m1['id']}/finalize", json={}).status_code == 200
     n2 = client.post(
         f"/action-items/{a1['id']}/notes",
@@ -84,3 +85,53 @@ def test_notes_phase_author_hydration_source_cycle_guard_and_dev_identity(client
     assert client.get(f"/users/{priya['id']}/open-items").status_code == 403
     # Malformed X-Dev-User-Id safely falls back to stub user
     assert client.get(f"/users/{stub_user_id}/open-items", headers={"X-Dev-User-Id": "not-a-guid"}).status_code == 200
+
+
+def test_post_finalization_task_completion_adr009(client, stub_user_id):
+    """ADR-009: status-only Open -> Done succeeds on Finalized minutes, definitions & defer remain 409."""
+    series = client.post("/series", json={"name": "ADR-009 Portable"}).json()
+    m1 = client.post("/minutes", json={"seriesId": series["id"], "scheduledFor": "2026-03-01T12:00:00Z"}).json()
+    t1 = client.post(f"/minutes/{m1['id']}/topics", json={"title": "Deliverables", "type": "Recurring"}).json()
+
+    a_finish = client.post(
+        f"/topics/{t1['id']}/action-items",
+        json={"title": "Finish between meetings", "responsibleId": stub_user_id},
+    ).json()
+    a_carry = client.post(
+        f"/topics/{t1['id']}/action-items",
+        json={"title": "Still open next week", "responsibleId": stub_user_id},
+    ).json()
+
+    assert client.post(f"/minutes/{m1['id']}/attendees", json={"userId": stub_user_id}).status_code == 201
+    assert client.post(f"/minutes/{m1['id']}/finalize", json={}).status_code == 200
+
+    # Definition edits, combined edit+done, and defer remain blocked -> 409 MINUTES_FINALIZED
+    r_title = client.patch(f"/action-items/{a_finish['id']}", json={"title": "Renamed"})
+    assert r_title.status_code == 409 and r_title.json()["title"] == "MINUTES_FINALIZED"
+
+    r_combo = client.patch(f"/action-items/{a_finish['id']}", json={"title": "Renamed", "status": "done"})
+    assert r_combo.status_code == 409 and r_combo.json()["title"] == "MINUTES_FINALIZED"
+
+    r_defer = client.patch(f"/action-items/{a_finish['id']}", json={"status": "deferred"})
+    assert r_defer.status_code == 409 and r_defer.json()["title"] == "MINUTES_FINALIZED"
+
+    # Status-only Open -> Done succeeds -> 200 OK
+    r_done = client.patch(f"/action-items/{a_finish['id']}", json={"status": "done"})
+    assert r_done.status_code == 200
+    assert r_done.json()["status"] == "Done"
+
+    # Next meeting carries forward only the still-open item
+    m2 = client.post("/minutes", json={"seriesId": series["id"], "scheduledFor": "2026-03-08T12:00:00Z"}).json()
+    m2_detail = client.get(f"/minutes/{m2['id']}").json()
+    carried_titles = [a["title"] for t in m2_detail["topics"] for a in t["actionItems"]]
+    assert carried_titles == ["Still open next week"]
+
+    # Carried-forward historical item (now Deferred) cannot be marked Done out of order -> 409 INVALID_STATUS_TRANSITION
+    r_hist = client.patch(f"/action-items/{a_carry['id']}", json={"status": "done"})
+    assert r_hist.status_code == 409 and r_hist.json()["title"] == "INVALID_STATUS_TRANSITION"
+
+    # Abandoned minutes still reject status=done -> 422 MINUTES_ABANDONED
+    assert client.post(f"/minutes/{m2['id']}/abandon", json={"note": "Cancelled"}).status_code == 200
+    m2_item_id = m2_detail["topics"][0]["actionItems"][0]["id"]
+    r_aband = client.patch(f"/action-items/{m2_item_id}", json={"status": "done"})
+    assert r_aband.status_code == 422 and r_aband.json()["title"] == "MINUTES_ABANDONED"

@@ -172,6 +172,17 @@ class AbandonmentNoteRequiredException(DocketException):
         super().__init__("A non-empty note is required when abandoning Minutes. The reason must be on record.")
 
 
+class NoAttendeesException(DocketException):
+    status_code = 409
+    error_code = "NO_ATTENDEES"
+
+    def __init__(self, minutes_id: str) -> None:
+        super().__init__(
+            f"Minutes {minutes_id} cannot be finalized without at least one recorded attendee. "
+            "Record who attended or abandon/cancel the meeting."
+        )
+
+
 class UnresolvedDraftsException(DocketException):
     status_code = 409
     error_code = "UNRESOLVED_DRAFTS_EXIST"

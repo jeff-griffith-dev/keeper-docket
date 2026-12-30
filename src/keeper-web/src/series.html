@@ -210,7 +210,11 @@
     .badge-archived { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); opacity: 0.6; }
 
     .series-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.1s; }
-    .series-header:hover .series-actions { opacity: 1; }
+    .series-header:hover .series-actions,
+    .series-header:focus-within .series-actions { opacity: 1; }
+    .series-header:focus-visible,
+    .minutes-row:focus-visible,
+    .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     .series-action-btn {
       padding: 3px 10px; border-radius: var(--radius);
       font-size: 11px; font-family: var(--font-mono);
@@ -271,7 +275,32 @@
     .minutes-status.abandoned { color: var(--text-muted); }
 
     .minutes-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.1s; }
-    .minutes-row:hover .minutes-actions { opacity: 1; }
+    .minutes-row:hover .minutes-actions,
+    .minutes-row:focus-within .minutes-actions { opacity: 1; }
+    @media (hover: none), (pointer: coarse) {
+      .series-actions, .minutes-actions { opacity: 1; }
+    }
+    @media (max-width: 900px) {
+      .main { padding: 16px 12px; gap: 14px; }
+      .page-header { flex-wrap: wrap; gap: 8px 12px; }
+      .page-actions { margin-left: 0; }
+      .series-header {
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 8px 10px; padding: 12px;
+      }
+      .series-info { flex: 1 1 calc(100% - 34px); min-width: 0; }
+      .series-name, .series-project { white-space: normal; word-break: break-word; }
+      .series-stat { align-items: flex-start; }
+      .series-actions { opacity: 1; margin-left: auto; flex-wrap: wrap; }
+      .minutes-row {
+        display: flex; flex-wrap: wrap; align-items: center;
+        gap: 6px 10px; padding: 10px 12px;
+      }
+      .minutes-summary { flex: 1 1 100%; min-width: 0; }
+      .minutes-title { white-space: normal; word-break: break-word; }
+      .minutes-chips { flex-wrap: wrap; }
+      .minutes-actions { opacity: 1; margin-left: auto; flex-wrap: wrap; }
+    }
     .minutes-action-btn {
       padding: 2px 8px; border-radius: var(--radius);
       font-size: 11px; font-family: var(--font-mono);
@@ -429,7 +458,14 @@
   let ctxMinutesStat = null;
 
   // ── Boot ───────────────────────────────────────────────────────
-  KeeperUser.initTopbar().then(() => loadSeries());
+  KeeperUser.initTopbar().then(async () => {
+    await loadSeries();
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('new') === '1') {
+      history.replaceState({}, '', '/app/series');
+      newSeries();
+    }
+  });
 
   // ── Load all series ────────────────────────────────────────────
   async function loadSeries() {
@@ -439,10 +475,14 @@
         fetch(`${API}/series?status=archived`)
       ]);
 
-      activeSeries   = activeRes.ok   ? await activeRes.json()   : [];
-      archivedSeries = archivedRes.ok ? await archivedRes.json() : [];
+      if (!activeRes.ok || !archivedRes.ok) {
+        const failed = !activeRes.ok ? activeRes : archivedRes;
+        throw new Error(`${failed.status} ${failed.statusText}`);
+      }
 
-      const total = activeSeries.length + archivedSeries.length;
+      activeSeries   = await activeRes.json();
+      archivedSeries = await archivedRes.json();
+
       document.getElementById('nav-series-badge').textContent    = activeSeries.length;
       document.getElementById('tab-active-count').textContent    = activeSeries.length;
       document.getElementById('tab-archived-count').textContent  = archivedSeries.length;
@@ -452,11 +492,12 @@
       renderSeriesList('active-list',   activeSeries,   false);
       renderSeriesList('archived-list', archivedSeries, true);
 
+      loadAllMinutesCounts();
     } catch(e) {
       document.getElementById('active-list').innerHTML = `
         <div class="state-message">
           <span class="state-icon">⚠</span>
-          <span class="state-text" style="color:var(--overdue)">Could not load series: ${e.message}</span>
+          <span class="state-text" style="color:var(--overdue)">Could not load series: ${escHtml(e.message)}</span>
         </div>`;
     }
   }
@@ -492,7 +533,9 @@
     return `
       <div class="series-card" id="sc-${s.id}" style="animation-delay:${index * 0.04}s">
         <div class="series-header"
+             tabindex="0" role="button"
              onclick="toggleSeries('${s.id}', ${isArchived})"
+             onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleSeries('${s.id}', ${isArchived});}"
              oncontextmenu="showSeriesCtx(event,'${s.id}',${isArchived})">
           <span class="expand-btn">▶</span>
           <div class="series-info">
@@ -568,14 +611,23 @@
 
   // Load all minutes counts eagerly after series load
   async function loadAllMinutesCounts() {
-    for (const s of [...activeSeries, ...archivedSeries]) {
+    const all = [...activeSeries, ...archivedSeries];
+    await Promise.all(all.map(async s => {
       if (!minutesCache[s.id]) {
         await loadMinutes(s.id);
+      } else {
+        const list = minutesCache[s.id];
+        const totalOpen = list.reduce((sum, m) => sum + m.openActionItemCount, 0);
+        const itemEl = document.getElementById(`sc-items-${s.id}`);
+        if (itemEl) {
+          itemEl.textContent = totalOpen;
+          itemEl.className = totalOpen > 0 ? 'series-stat-value warn' : 'series-stat-value good';
+        }
+        const topicEl = document.getElementById(`sc-topics-${s.id}`);
+        if (topicEl) topicEl.textContent = list.length;
       }
-    }
+    }));
   }
-  // Kick off background load after a short delay
-  setTimeout(loadAllMinutesCounts, 500);
 
   // ── Render minutes rows ────────────────────────────────────────
   function renderMinutes(seriesId) {
@@ -635,7 +687,9 @@
 
     return `
       <div class="minutes-row ${rowClass}"
+           tabindex="0" role="link"
            onclick="openMinutes(null,'${m.id}')"
+           onkeydown="if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openMinutes(null,'${m.id}');}"
            oncontextmenu="showMinutesCtx(event,'${m.id}','${status}')">
         <div class="timeline-col">
           <span class="timeline-dot ${dotClass}"></span>
@@ -675,9 +729,14 @@
       if (mList.length > 0) {
         window.location.href = `/app/minutes?id=${mList[mList.length - 1].id}`;
       } else {
-        const card = document.getElementById(`card-${seriesId}`);
-        if (card) card.classList.add('expanded');
-        else alert('No meetings in this series yet. Click "+ New Meeting" to create one.');
+        const card = document.getElementById(`sc-${seriesId}`);
+        if (card) {
+          card.classList.add('expanded');
+          minutesCache[seriesId] = [];
+          renderMinutes(seriesId);
+        } else {
+          alert('No meetings in this series yet. Click "+ meeting" to create one.');
+        }
       }
     } catch (err) {
       alert('Could not open series: ' + err.message);
@@ -689,78 +748,102 @@
     window.location.href = `/app/minutes?id=${minutesId}`;
   }
 
-  async function newSeries() {
-    const name = prompt('New meeting series name:');
-    if (!name || !name.trim()) return;
-    const project = prompt('Project tag (optional):');
-    try {
-      const r = await fetch(`${API}/series`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.trim(), project: project && project.trim() ? project.trim() : null })
-      });
-      if (!r.ok) throw new Error(await r.text());
-      loadSeries();
-    } catch (err) {
-      alert('Could not create series: ' + err.message);
-    }
+  function newSeries() {
+    KeeperUser.openDialog({
+      title: '+ New Series',
+      submitLabel: 'Create series',
+      fields: [
+        { name: 'name', label: 'Series name', placeholder: 'e.g., Weekly Standup', required: true },
+        { name: 'project', label: 'Project tag (optional)', placeholder: 'e.g., BRIDGE-2026' },
+      ],
+      async onSubmit(values) {
+        const r = await fetch(`${API}/series`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: values.name,
+            project: values.project || null,
+          }),
+        });
+        if (!r.ok) throw new Error(await extractApiError(r));
+        await loadSeries();
+      },
+    });
   }
 
-  async function newMeeting(e, seriesId) {
+  function newMeeting(e, seriesId) {
     if (e) e.stopPropagation();
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const dateStr = prompt('Meeting date (YYYY-MM-DD):', todayIso);
-    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return;
-    try {
-      const r = await fetch(`${API}/minutes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          seriesId,
-          scheduledFor: `${dateStr.trim()}T12:00:00Z`
-        })
-      });
-      if (!r.ok) {
-        const err = await r.json().catch(() => ({}));
-        if (r.status === 409 && err.title === 'UNRESOLVED_DRAFTS_EXIST') {
-          alert('Cannot create a new meeting while a Draft Minutes exists in this series. Finalize or abandon the Draft first.');
-        } else {
-          alert(`Could not create meeting: ${err.detail || err.title || r.statusText}`);
+    const todayIso = localTodayIso();
+    KeeperUser.openDialog({
+      title: '+ New Meeting',
+      submitLabel: 'Create meeting',
+      fields: [
+        { name: 'date', label: 'Meeting date (YYYY-MM-DD)', type: 'date', value: todayIso, required: true },
+      ],
+      async onSubmit(values) {
+        if (!isValidIsoDate(values.date)) {
+          throw new Error('Invalid meeting date. Please use a valid YYYY-MM-DD date (e.g. ' + todayIso + ').');
         }
-        return;
-      }
-      const created = await r.json();
-      delete minutesCache[seriesId];
-      window.location.href = `/app/minutes?id=${created.id}`;
-    } catch (err) {
-      alert('Could not create meeting: ' + err.message);
-    }
+        const r = await fetch(`${API}/minutes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            seriesId,
+            scheduledFor: `${values.date}T12:00:00Z`,
+          }),
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          if (r.status === 409 && err.title === 'UNRESOLVED_DRAFTS_EXIST') {
+            throw new Error('Cannot create a new meeting while a Draft Minutes exists in this series. Finalize or cancel/abandon the Draft first.');
+          }
+          throw new Error(err.detail || err.title || r.statusText);
+        }
+        const created = await r.json();
+        delete minutesCache[seriesId];
+        window.location.href = `/app/minutes?id=${created.id}`;
+      },
+    });
   }
 
-  async function finalizeMinutes(e, minutesId) {
-    e.stopPropagation();
-    if (!confirm('Finalize this meeting? The record will be immutable.')) return;
-    try {
-      const r = await fetch(`${API}/minutes/${minutesId}/finalize`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notifyResponsibles: false, notifyAll: false })
-      });
-      if (!r.ok) {
-        const err = await r.json();
-        if (r.status === 409 && err.blockingItemIds) {
-          alert(`Cannot finalize — ${err.blockingItemIds.length} unresolved item(s) must be resolved first.`);
-        } else {
-          alert(`Error: ${err.title || r.statusText}`);
+  function finalizeMinutes(e, minutesId) {
+    if (e) e.stopPropagation();
+    KeeperUser.openDialog({
+      title: 'Finalize meeting',
+      message: 'Finalize this meeting? Task definitions will become immutable.',
+      submitLabel: 'Finalize meeting',
+      variant: 'success',
+      async onSubmit() {
+        const r = await fetch(`${API}/minutes/${minutesId}/finalize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ notifyResponsibles: false, notifyAll: false }),
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          if (r.status === 409 && err.title === 'NO_ATTENDEES') {
+            throw new Error('Cannot finalize — at least one attendee must be recorded. Open the meeting to mark who attended, or cancel/abandon it.');
+          }
+          if (r.status === 409 && err.blockingItemIds) {
+            throw new Error(`Cannot finalize — ${err.blockingItemIds.length} unresolved item(s) on non-recurring topics must be resolved first.`);
+          }
+          throw new Error(err.detail || err.title || r.statusText);
         }
-        return;
-      }
-      // Clear cache and reload
-      const seriesId = findSeriesForMinutes(minutesId);
-      if (seriesId) delete minutesCache[seriesId];
-      loadSeries();
-    } catch(err) {
-      alert('Could not finalize: ' + err.message);
+        const seriesId = findSeriesForMinutes(minutesId);
+        if (seriesId) delete minutesCache[seriesId];
+        await loadSeries();
+      },
+    });
+  }
+
+  async function extractApiError(r) {
+    const raw = await r.text().catch(() => '');
+    if (!raw) return `${r.status} ${r.statusText}`;
+    try {
+      const obj = JSON.parse(raw);
+      return obj.detail || obj.title || raw;
+    } catch {
+      return raw;
     }
   }
 
@@ -806,10 +889,22 @@
     switch(action) {
       case 'open':        openSeries(null, ctxSeriesId); break;
       case 'new-meeting': newMeeting({ stopPropagation:()=>{} }, ctxSeriesId); break;
-      case 'archive':
-        if (confirm('Archive this series? All open items will be abandoned.'))
-          archiveSeries(ctxSeriesId);
+      case 'archive': {
+        const sid = ctxSeriesId;
+        KeeperUser.openDialog({
+          title: 'Archive series',
+          message: 'Archive this series? All open items across the series will be abandoned.',
+          submitLabel: 'Archive series',
+          variant: 'danger',
+          async onSubmit() {
+            const r = await fetch(`${API}/series/${sid}/archive`, { method: 'POST' });
+            if (!r.ok) throw new Error(await extractApiError(r));
+            delete minutesCache[sid];
+            await loadSeries();
+          },
+        });
         break;
+      }
     }
   }
 
@@ -818,10 +913,30 @@
     switch(action) {
       case 'open':     openMinutes(null, ctxMinutesId); break;
       case 'finalize': finalizeMinutes({ stopPropagation:()=>{} }, ctxMinutesId); break;
-      case 'abandon':
-        const note = prompt('Reason for abandoning (required):');
-        if (note && note.trim()) abandonMinutes(ctxMinutesId, note);
+      case 'abandon': {
+        const mid = ctxMinutesId;
+        KeeperUser.openDialog({
+          title: 'Cancel / Abandon meeting',
+          message: 'This is irreversible. Record the reason so it stays on the timeline.',
+          submitLabel: 'Cancel / Abandon',
+          variant: 'danger',
+          fields: [
+            { name: 'note', label: 'Reason (required)', type: 'textarea', placeholder: 'e.g., Meeting cancelled — rescheduled to next week', required: true },
+          ],
+          async onSubmit(values) {
+            const r = await fetch(`${API}/minutes/${mid}/abandon`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ note: values.note }),
+            });
+            if (!r.ok) throw new Error(await extractApiError(r));
+            const seriesId = findSeriesForMinutes(mid);
+            if (seriesId) delete minutesCache[seriesId];
+            await loadSeries();
+          },
+        });
         break;
+      }
     }
   }
 
@@ -855,31 +970,49 @@
   document.addEventListener('click', hideMenus);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideMenus(); });
 
-  // ── Date utilities (shared pattern from attention.html) ────────
-  function parseDate(str) {
-    // Handles both "2026-02-27" and full ISO strings
-    const d = new Date(str);
-    return d;
+  // ── Date utilities (timezone-safe local parsing) ───────────────
+  function localTodayIso() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function isValidIsoDate(str) {
+    if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+    const [y, m, d] = str.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  }
+
+  function parseCalendarDate(str) {
+    if (!str) return new Date(NaN);
+    const datePart = String(str).split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+      const [y, m, d] = datePart.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setHours(0, 0, 0, 0);
+      return dt;
+    }
+    return new Date(str);
   }
 
   function formatDate(str) {
-    const d = parseDate(str);
+    const d = new Date(str);
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
   }
 
   function formatDateShort(str) {
-    const d = parseDate(str);
+    const d = parseCalendarDate(str);
     const days   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
   }
 
   function relativeDate(str) {
-    const d     = parseDate(str);
+    const d     = parseCalendarDate(str);
     const today = new Date(); today.setHours(0,0,0,0);
     d.setHours(0,0,0,0);
-    const diff  = Math.floor((d - today) / 86400000);
+    const diff  = Math.round((d - today) / 86400000);
     if (diff === 0)  return 'today';
     if (diff === 1)  return 'tomorrow';
     if (diff === -1) return 'yesterday';

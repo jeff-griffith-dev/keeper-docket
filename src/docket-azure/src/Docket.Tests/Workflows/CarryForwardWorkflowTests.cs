@@ -89,6 +89,11 @@ public class CarryForwardWorkflowTests : WorkflowTestBase
 
     private async Task FinalizeAsync(Guid minutesId)
     {
+        // ADR-010: record moderator as attendee before finalizing
+        await Client.PostAsJsonAsync(
+            $"/minutes/{minutesId}/attendees",
+            new { userId = StubCurrentUserService.StubUserId });
+
         var response = await Client.PostAsJsonAsync(
             $"/minutes/{minutesId}/finalize", new { });
         response.IsSuccessStatusCode.Should().BeTrue(
@@ -522,6 +527,7 @@ public class CarryForwardWorkflowTests : WorkflowTestBase
     {
         var seriesId = await CreateSeriesAsync("CF-FinalizeGate");
         var m1Id = await CreateMinutesAsync(seriesId);
+        await Post($"/minutes/{m1Id}/attendees", new { userId = StubCurrentUserService.StubUserId });
         var t1Id = await CreateDiscussionTopicAsync(m1Id, "One-time discussion");
         await CreateActionItemAsync(t1Id, "Do the thing");
 
@@ -535,6 +541,7 @@ public class CarryForwardWorkflowTests : WorkflowTestBase
     {
         var seriesId = await CreateSeriesAsync("CF-FinalizeRecurring");
         var m1Id = await CreateMinutesAsync(seriesId);
+        await Post($"/minutes/{m1Id}/attendees", new { userId = StubCurrentUserService.StubUserId });
         var t1Id = await CreateRecurringTopicAsync(m1Id, "Standing agenda item");
         await CreateActionItemAsync(t1Id, "Ongoing task");
 

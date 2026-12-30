@@ -86,3 +86,6 @@ __*__
 /src/docket-azure/src/Docket.Api/docket-dev.db
 /src/docket-azure/src/Docket.Api/docket-dev.db-shm
 /src/docket-azure/src/Docket.Api/docket-dev.db-wal
+
+## Appwalk QA output
+appwalk-output/

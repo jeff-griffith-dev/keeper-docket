@@ -27,6 +27,7 @@ from docket.exceptions import (
     InvalidSourceActionItemException,
     InvalidStatusTransitionException,
     LabelAlreadyAppliedException,
+    MinutesFinalizedException,
     NotFoundException,
     SystemLabelException,
 )
@@ -417,7 +418,23 @@ def update_action_item(
     item = _load_action_item(action_item_id, db)
     minutes = load_minutes_with_series(item.topic.minutes_id, db)
     ensure_moderator_or_invited(minutes, current_user_id)
-    ensure_minutes_editable(minutes)
+
+    # ADR-009: finalized minutes lock task definitions and deferral,
+    # while allowing a status-only Open -> Done transition between meetings.
+    is_status_only_done = (
+        request.title is None
+        and request.dueDate is None
+        and request.priority is None
+        and request.isRecurring is None
+        and request.sourceActionItemId is None
+        and request.status is not None
+        and request.status.strip().lower() == "done"
+    )
+    if minutes.status == "Finalized":
+        if not is_status_only_done:
+            raise MinutesFinalizedException(minutes.id)
+    else:
+        ensure_minutes_editable(minutes)
 
     if request.title is not None:
         item.title = request.title.strip()
