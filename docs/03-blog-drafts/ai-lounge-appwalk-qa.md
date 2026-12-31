@@ -14,9 +14,9 @@ The report was eye-opening: **8 confirmed problems and 13 real issues total** th
 ### What We Changed & Re-Test Results
 - Fixed all 13 findings across both Docket stacks and `keeper-web` (including a collapsible `<= 900px` mobile drawer, replacing every `window.prompt()`/`confirm()` with a shared in-page modal + inline date picker, and adding Draft `✎ change date` and `Cancel / Abandon` reason display).
 - Built a reusable workspace skill (`.agents/skills/appwalk/`) with a PowerShell runner that health-checks the stack, backs up SQLite dev DBs, and runs the 7-persona sweep while blocking live LLM extraction endpoints.
-- **Re-run results:** **0 confirmed problems**, **0 real bugs** across 635 requests / 42 endpoints, and **9 replay-confirmed Playwright tests** — with total Claude API token usage across our iterative runs coming to about **\$0.47** (~472K in / 8K out on `claude-sonnet-4-6`).
+- **Re-run results:** **0 confirmed problems**, **0 real bugs** across 635 requests / 42 endpoints, and **9 replay-confirmed Playwright tests** — with total Claude API cost across the entire day of iterative runs plus the full 7-persona sweep coming to **$3.79** (4.2M in / 40K out on `claude-sonnet-4-6`, with 3.7M cached read tokens — a **99.8% cache hit ratio**).
 
-**Takeaway:** AI persona QA isn't magic (you still triage false alarms — e.g., `theo` misread a future `🔔` reminder chip as an overdue due date), but for under fifty cents it catches timezone drift, focus traps, count mismatches, and workflow dead ends that unit tests never see.
+**Takeaway:** AI persona QA isn't magic (you still triage false alarms — e.g., `theo` misread a future `🔔` reminder chip as an overdue due date), but at under $4 for a full day of multi-persona runs, prompt caching makes it remarkably practical for catching timezone drift, focus traps, count mismatches, and workflow dead ends that unit tests never see.
 
 - Repo: https://github.com/jeff-griffith-dev/keeper-docket
 - Full write-up: *Post 8 — When 236 Passing Tests Still Miss 13 Real Bugs* (`docs/03-blog-drafts/post-08-persona-qa-with-appwalk.md`)

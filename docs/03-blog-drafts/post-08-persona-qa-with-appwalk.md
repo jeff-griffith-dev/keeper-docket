@@ -80,14 +80,14 @@ To make persona QA repeatable before every release, we packaged it as a checked-
 | **Confirmed problems** | **8** | **0** |
 | **Real bugs found** | **13** | **0** |
 | Replay-confirmed Playwright tests | 11 (mostly failing bug repros) | **9 passing regression tests** |
-| Claude API cost (our iterative runs) | — | **~\$0.47** (~472K in / 8K out on `claude-sonnet-4-6`) |
+| Claude API cost (full day of iterative runs + 7-persona sweep) | — | **~$3.79** (4.2M in / 40K out on `claude-sonnet-4-6`; 3.7M cached read tokens, 99.8% cache hit ratio) |
 
 Every persona that had lit up red before — **Mia** (phone & tablet layout), **Kai** (keyboard-only across all pages), **Freddie** (past reminder dates, double-clicks, HTML safety), **Audrey** (cross-view counts), **Noah** (end-to-end item/note/reminder), and **Tara** (finalization & carry-forward) — came back **completely clean**.
 
 ### An Honest Takeaway on AI QA Tools
 Appwalk didn't replace human judgment — and that's fine. In the re-run, **Theo** confirmed `+1d`/`+3d` snoozing and cross-page dates worked, yet still raised 3 "suspected" false positives because it misread a `🔔 Jan 5, 2027` *reminder* chip and an `origin: Feb 27` pill as item due dates. Spending two minutes reading `report.json` separated false alarms from real bugs immediately.
 
-For less than fifty cents in tokens, persona-driven exploratory testing caught timezone drift, backward snoozing, racy timers, double-submit duplicates, accessibility traps, and two genuine domain-model blind spots that 236 unit tests never saw. That's a permanent part of the toolkit now.
+For less than four dollars across an entire day of testing (thanks to a **99.8% prompt cache hit ratio** across 4.2M input tokens), persona-driven exploratory testing caught timezone drift, backward snoozing, racy timers, double-submit duplicates, accessibility traps, and two genuine domain-model blind spots that 236 unit tests never saw. That's a permanent part of the toolkit now.
 
 ---
 
