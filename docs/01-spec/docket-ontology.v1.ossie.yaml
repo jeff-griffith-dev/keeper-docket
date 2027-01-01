@@ -1,0 +1,3300 @@
+version: 0.3.0.dev0
+name: docket
+datasets:
+- name: action_item
+  source: docket.public.action_items
+  description: A discrete commitment assigned to a single owner within a meeting topic.
+    When carried forward to a later meeting via source_action_item_id, the prior row
+    transitions to Deferred (superseded) and the latest finalized row in the chain
+    holds the authoritative current state (Open or Done). Always filter to minutes.status
+    = 'Finalized' unless drafts or abandoned meetings are explicitly requested.
+  primary_key:
+  - action_item_id
+  fields:
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Date and time (with time zone) when the action item record was originally
+      created.
+  - name: title
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: title
+    datatype: String
+    description: Brief label summarising the work required for the action item, often
+      incorporating a project or change order reference code.
+  - name: is_recurring
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: is_recurring
+    datatype: Boolean
+    description: True when the commitment carries forward automatically to the next
+      meeting if still open at finalization (not a calendar schedule).
+  - name: priority
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: priority
+    datatype: Integer
+    description: Integer urgency scale from 1 to 5 where 1 = Critical (highest urgency),
+      2 = High, 3 = Medium (default), 4 = Low, and 5 = Minimal (lowest urgency).
+  - name: due_date
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: due_date
+    datatype: Date
+    description: Target completion date for the action item, stored in YYYY-MM-DD
+      format.
+  - name: assigned_in_absentia
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: assigned_in_absentia
+    datatype: Boolean
+    description: 'True when the responsible user did not attend the meeting. IMPORTANT:
+      Draft minutes start with zero attendees recorded, so unfinalized Draft action
+      items temporarily default to assigned_in_absentia = true. Always filter to minutes.status
+      = ''Finalized'' when reporting confirmed absent assignments or current open
+      commitments.'
+  - name: updated_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: updated_at
+    datatype: DateTimeTz
+    description: Date and time (with time zone) of the most recent modification made
+      to the action item record.
+  - name: action_item_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Unique UUID that identifies each action item and is referenced by
+      its associated labels, notes, and any child action items derived from it.
+  - name: status
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: status
+    datatype: String
+    description: 'Lifecycle state: ''Open'', ''Done'', ''Deferred'', or ''Abandoned''.
+      CRITICAL CARRY-FORWARD RULE: When an open commitment is carried forward to a
+      subsequent meeting via source_action_item_id, the earlier row''s status becomes
+      ''Deferred'' (superseded historical snapshot) and the new child row carries
+      the active state (''Open'' or ''Done''). To measure distinct commitments or
+      completion percentage without double-counting, NEVER filter by source_action_item_id
+      IS NULL (that picks obsolete ''Deferred'' root rows). Instead select the LATEST
+      finalized row in each chain — finalized rows that are not referenced as source_action_item_id
+      by any other finalized action item (equivalently finalized rows with status
+      IN (''Open'', ''Done'')).'
+  - name: authoritative_current_commitments
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: ai.*
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 1fd3447a-6414-4f91-b788-2280164024d7
+        ossie_expression: ai.*
+        sql: SELECT ai.* FROM public.action_items ai JOIN public.topics t ON t.id
+          = ai.topic_id JOIN public.minutes m ON m.id = t.minutes_id WHERE m.status
+          = 'Finalized' AND ai.status IN ('Open', 'Done') AND NOT EXISTS (SELECT 1
+          FROM public.action_items child JOIN public.topics ct ON ct.id = child.topic_id
+          JOIN public.minutes cm ON cm.id = ct.minutes_id WHERE cm.status = 'Finalized'
+          AND child.source_action_item_id = ai.id)
+        sql_column_is:
+        - cccbb846-1c09-4ead-92c8-3fb7eed9e3c0
+        - 65ea3b07-613a-4297-be75-886040e9ae60
+        - 449d1965-4173-47b9-b22c-2e05be59fc22
+        - c36d41ee-ba73-45a9-8238-f3645220c481
+        - da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+        - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+        - 70113d1a-e33b-40b7-aa54-baf82248dba8
+        - df62db55-2e8d-4667-93c0-46dc400e8c50
+        - 6b12a160-bc47-422b-8741-d099bc15959e
+        - 69a1e25c-98c5-455d-b533-d9a0529558cd
+        - 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+        - 19c1b907-e41e-48fd-8368-667fb9a60eb3
+        - f5e43958-fa6a-4159-a9c0-07657c0a1667
+        - 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+        - 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+        - b469f174-3d68-405e-ad86-77cb985234bf
+        - 6aab9a6f-5ed8-4fcc-9646-4e369912e453
+        sql_source: manual
+        term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+    description: Latest finalized row for every distinct commitment across carry-forward
+      chains. Excludes Draft and Abandoned minutes and excludes superseded Deferred
+      predecessor rows so completion percentages, open counts, and in-absentia lists
+      never double-count or misclassify completed carried-forward work.
+  - name: action_item_cycle_time_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.action_items.updated_at - public.action_items.created_at))
+          / 86400
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 1d07e992-56e5-4568-96ec-a37e976b2644
+        ossie_expression: EXTRACT(EPOCH FROM (public.action_items.updated_at - public.action_items.created_at))
+          / 86400
+        sql: SELECT EXTRACT(EPOCH FROM (public.action_items.updated_at - public.action_items.created_at))
+          / 86400 AS "Action Item Cycle Time Days" FROM public.action_items
+        sql_column_is:
+        - 449d1965-4173-47b9-b22c-2e05be59fc22
+        - 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+        sql_source: table
+        term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+    description: Elapsed calendar days between creation and last modification, approximating
+      the cycle time (throughput time) for an action item. Cycle time is a standard
+      SCOR and Lean/Agile KPI.
+  - name: action_item_days_to_due_date
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: public.action_items.due_date - CURRENT_DATE
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 1e283bb3-dbb4-4d95-ada4-9172f362bab3
+        ossie_expression: public.action_items.due_date - CURRENT_DATE
+        sql: SELECT public.action_items.due_date - CURRENT_DATE AS "Action Item Days
+          to Due Date" FROM public.action_items
+        sql_column_is:
+        - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+        sql_source: table
+        term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+    description: Number of days remaining until the action item's due date (negative
+      values indicate overdue items). A standard schedule-adherence / lateness measure
+      used in task and project management KPI frameworks.
+  - name: action_item_on_time_completion
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: CASE WHEN public.action_items.status = 'Done' AND CAST(public.action_items.updated_at
+          AS DATE) <= public.action_items.due_date THEN 1 ELSE 0 END
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 36f54f89-0580-4892-bc47-cb418689cd4d
+        ossie_expression: CASE WHEN public.action_items.status = 'Done' AND CAST(public.action_items.updated_at
+          AS DATE) <= public.action_items.due_date THEN 1 ELSE 0 END
+        sql: SELECT CASE WHEN public.action_items.status = 'Done' AND public.action_items.updated_at::date
+          <= public.action_items.due_date THEN 1 ELSE 0 END AS "Action Item On-Time
+          Completion" FROM public.action_items
+        sql_column_is:
+        - 65ea3b07-613a-4297-be75-886040e9ae60
+        - 449d1965-4173-47b9-b22c-2e05be59fc22
+        - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+        sql_source: table
+        term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+    description: Binary flag (1 = completed on or before due date, 0 = not) for items
+      in 'Done' status. On-time delivery rate is a universally recognised project
+      and operations KPI.
+  - name: topic_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: topic_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: source_action_item_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: source_action_item_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: responsible_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: responsible_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: created_by
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_by
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: action_item_note
+  source: docket.public.action_item_notes
+  description: A note associated with an action item, capturing written content such
+    as transcript excerpts, status updates, or blocker descriptions, along with metadata
+    about when and during which meeting phase the note was created.
+  primary_key:
+  - action_item_note_id
+  fields:
+  - name: meeting_phase
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: phase
+    datatype: String
+    description: 'Meeting phase during which the note was created: ''Meeting'' if
+      captured during the meeting, or ''PostMeeting'' if added after it concluded.'
+  - name: action_item_note_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Unique identifier for each action item note record.
+  - name: note_text
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: text
+    datatype: String
+    description: Written content of the note, such as a transcript excerpt, status
+      update, or blocker description associated with the action item.
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Timestamp with time zone recording the exact date and time the action
+      item note was created.
+  - name: action_item_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: action_item_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: author_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: author_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: info_item
+  source: docket.public.info_items
+  description: Represents a discrete piece of information such as a note, decision,
+    or observation, along with its lifecycle and prominence metadata.
+  primary_key:
+  - info_item_id
+  fields:
+  - name: updated_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: updated_at
+    datatype: DateTimeTz
+    description: Timezone-aware timestamp recording when the information item was
+      most recently modified.
+  - name: info_item_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Uniquely identifies each information item using a UUID.
+  - name: info_item_text
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: text
+    datatype: String
+    description: Stores the full written content of the information item, such as
+      a note, decision, or observation.
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Timezone-aware timestamp recording when the information item was
+      first created.
+  - name: pinned_date
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: pinned_date
+    datatype: Date
+    description: The date (YYYY-MM-DD) on which the information item was pinned to
+      mark it as prominent or for quick reference.
+  - name: info_item_age_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: (CURRENT_DATE - CAST(public.info_items.created_at AS DATE))
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: e6c7582a-97f2-4ba2-8222-68cbc502b8f1
+        ossie_expression: (CURRENT_DATE - CAST(public.info_items.created_at AS DATE))
+        sql: SELECT (CURRENT_DATE - CAST(public.info_items.created_at AS date)) AS
+          "Info Item Age Days" FROM public.info_items
+        sql_column_is:
+        - b90531db-2444-4278-bdc3-9745e0dc1ed9
+        sql_source: table
+        term_id: 463882b4-e79b-41d4-a631-2835f86e58db
+    description: Number of days elapsed since the Info Item was created, measured
+      from the creation timestamp to today. A standard staleness / recency metric
+      used in content and knowledge management frameworks.
+  - name: info_item_pinning_lag_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: (public.info_items.pinned_date - CAST(public.info_items.created_at
+          AS DATE))
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: fb0934d0-81de-448a-8dc8-8e4ab994bb1c
+        ossie_expression: (public.info_items.pinned_date - CAST(public.info_items.created_at
+          AS DATE))
+        sql: SELECT (public.info_items.pinned_date - CAST(public.info_items.created_at
+          AS date)) AS "Info Item Pinning Lag Days" FROM public.info_items
+        sql_column_is:
+        - fceb6823-95fa-4ca6-8dfa-94fa39c09005
+        - b90531db-2444-4278-bdc3-9745e0dc1ed9
+        sql_source: table
+        term_id: 463882b4-e79b-41d4-a631-2835f86e58db
+    description: Number of days between when an Info Item was created and when it
+      was pinned for prominence. Reflects the cycle time from item creation to editorial
+      curation, a standard knowledge-management lead-time KPI.
+  - name: info_item_update_lag_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.info_items.updated_at - public.info_items.created_at))
+          / 86400
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 0db83ff1-7a90-4995-9961-59bb969e1416
+        ossie_expression: EXTRACT(EPOCH FROM (public.info_items.updated_at - public.info_items.created_at))
+          / 86400
+        sql: SELECT EXTRACT(EPOCH FROM (public.info_items.updated_at - public.info_items.created_at))
+          / 86400 AS "Info Item Update Lag Days" FROM public.info_items
+        sql_column_is:
+        - b90531db-2444-4278-bdc3-9745e0dc1ed9
+        - 052508b0-26b5-4a25-b43a-911af4ae693a
+        sql_source: table
+        term_id: 463882b4-e79b-41d4-a631-2835f86e58db
+    description: Number of days between the creation timestamp and the last-updated
+      timestamp of an Info Item. Represents the active maintenance cycle time — a
+      standard lifecycle duration KPI in content and document management ontologies.
+  - name: topic_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: topic_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: created_by
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_by
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: label
+  source: docket.public.labels
+  description: Represents a label that can be applied to categorize or tag items in
+    the system, including both built-in system labels and user-created labels.
+  primary_key:
+  - label_id
+  fields:
+  - name: color
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: color
+    datatype: String
+    description: 'Hex color code (e.g., #3b82f6) used to visually distinguish the
+      label in the interface.'
+  - name: category
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: category
+    datatype: String
+    description: Grouping category the label belongs to, such as 'Action' or 'Status',
+      used to organize labels by type.
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Timestamp with time zone recording when the label was created in
+      the system.
+  - name: label_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Unique UUID identifying a label record, referenced by action items
+      and topics that use this label.
+  - name: label_name
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: name
+    datatype: String
+    description: Display name of the label shown to users in the interface, such as
+      'Decision' or 'Status:GREEN'.
+  - name: is_system_label
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: is_system
+    datatype: Boolean
+    description: Flags whether the label is a built-in system-defined label rather
+      than one created by a user.
+  - name: action_item_labels
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: ai.id
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: b4bd0126-3ac8-4d1c-8b19-f3a49bdef586
+        ossie_expression: ai.id
+        sql: "SELECT\n    ai.id            AS action_item_id,\n    l.id          \
+          \   AS label_id,\n    ai.*,\n    l.*\nFROM public.action_item_labels ail\n\
+          JOIN public.action_items ai\n    ON ai.id = ail.action_item_id\nJOIN public.labels\
+          \ l\n    ON l.id = ail.label_id"
+        sql_column_is:
+        - 69a1e25c-98c5-455d-b533-d9a0529558cd
+        - f5e43958-fa6a-4159-a9c0-07657c0a1667
+        - 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+        - 6aab9a6f-5ed8-4fcc-9646-4e369912e453
+        - cccbb846-1c09-4ead-92c8-3fb7eed9e3c0
+        - 67f4e2ae-d635-469a-ad2e-f97a14c4dce6
+        - cc8d3932-c34d-4ff3-8626-8bc32c5893e6
+        - 751c102d-9230-4996-ab6a-d5db2c203a8b
+        - 3e5469d7-fe76-4695-8c15-6a163a21d66d
+        - f143b756-2886-4b16-ba55-83ee2f7e5285
+        - 449d1965-4173-47b9-b22c-2e05be59fc22
+        - 65ea3b07-613a-4297-be75-886040e9ae60
+        - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+        - 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+        - b469f174-3d68-405e-ad86-77cb985234bf
+        - c36d41ee-ba73-45a9-8238-f3645220c481
+        - 70113d1a-e33b-40b7-aa54-baf82248dba8
+        - fa1d868d-e010-46b8-be52-559a02f08de4
+        - 10b4b6cc-3e10-4aa5-8f02-3e25a353268c
+        - 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+        - 8c093a44-f6fe-4548-a4bf-b135742c29bc
+        sql_source: bridge_table
+        term_id: 3eec9833-3c5d-4f61-900e-f0665c76c6a4
+    description: Represents the many-to-many relationship between action items and
+      labels, linking each action item to all of its associated labels through the
+      bridge table public.action_item_labels.
+  - name: topic_labels
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: tl.label_id
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 9cecd4d3-249e-40b1-a2fd-372a6c2a51ab
+        ossie_expression: tl.label_id
+        sql: "SELECT\n    tl.label_id,\n    tl.topic_id,\n    l.id         AS label__id,\n\
+          \    t.id         AS topic__id\nFROM public.topic_labels tl\nJOIN public.labels\
+          \ l\n    ON l.id = tl.label_id\nJOIN public.topics t\n    ON t.id = tl.topic_id"
+        sql_column_is:
+        - 19c1b907-e41e-48fd-8368-667fb9a60eb3
+        - d759219c-b4a5-43ce-8c28-3775be46a6b0
+        - 8b2a946f-4f6a-4942-a15e-2f7bc120134a
+        - 3e5469d7-fe76-4695-8c15-6a163a21d66d
+        sql_source: bridge_table
+        term_id: 3eec9833-3c5d-4f61-900e-f0665c76c6a4
+    description: Represents the many-to-many relationship between topics and labels,
+      linking each topic to all of its associated labels (and vice versa) through
+      the public.topic_labels junction table.
+- name: meeting_minutes
+  source: docket.public.minutes
+  description: A single meeting instance within a Meeting Series linked chronologically
+    via previous_minutes_id. Only status = 'Finalized' is the authoritative historical
+    record. 'Draft' is an unfinalized upcoming agenda (exclude from historical counts,
+    open commitment totals, and confirmed absent assignments unless drafts are explicitly
+    asked for). 'Abandoned' records a cancelled or discarded meeting whose items are
+    terminal 'Abandoned'.
+  primary_key:
+  - minutes_id
+  fields:
+  - name: minutes_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Uniquely identifies each meeting minutes record, referenced by attendees,
+      topics, and any subsequent minutes revision.
+  - name: updated_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: updated_at
+    datatype: DateTimeTz
+    description: The date and time (with timezone) at which the minutes record was
+      most recently modified.
+  - name: abandonment_note
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: abandonment_note
+    datatype: String
+    description: A free-text explanation documenting why the minutes were abandoned
+      and how any outstanding agenda items were handled.
+  - name: status
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: status
+    datatype: String
+    description: 'Lifecycle state: ''Finalized'' (authoritative record — default filter
+      for reporting and open commitments), ''Draft'' (unfinalized upcoming agenda),
+      or ''Abandoned'' (cancelled meeting).'
+  - name: finalized_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: finalized_at
+    datatype: DateTimeTz
+    description: The date and time (with timezone) at which the minutes were officially
+      finalized and closed for further editing.
+  - name: global_note
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: global_note
+    datatype: String
+    description: A free-text remark that applies to the meeting as a whole rather
+      than to any specific agenda item or topic.
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: The date and time (with timezone) at which the minutes record was
+      first created in the system.
+  - name: scheduled_for
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: scheduled_for
+    datatype: DateTimeTz
+    description: The date and time (with timezone) at which the meeting covered by
+      these minutes was originally scheduled to take place.
+  - name: abandoned_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: abandoned_at
+    datatype: DateTimeTz
+    description: The date and time (with timezone) at which the minutes were marked
+      as abandoned and no longer actively maintained.
+  - name: global_note_pinned
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: global_note_pinned
+    datatype: Boolean
+    description: Indicates whether the meeting-level global note is pinned for prominent
+      display to all viewers of the minutes.
+  - name: version
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: version
+    datatype: Integer
+    description: The sequential revision number of the minutes document, incrementing
+      with each new draft or update.
+  - name: meeting_minutes_abandonment_lag_hours
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.minutes.abandoned_at - public.minutes.scheduled_for))
+          / 3600.0
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 71caffc9-9c2f-49ec-a592-2c08a8979d17
+        ossie_expression: EXTRACT(EPOCH FROM (public.minutes.abandoned_at - public.minutes.scheduled_for))
+          / 3600.0
+        sql: SELECT EXTRACT(EPOCH FROM (public.minutes.abandoned_at - public.minutes.scheduled_for))
+          / 3600.0 AS "Meeting Minutes Abandonment Lag Hours" FROM public.minutes
+          WHERE public.minutes.status = 'Abandoned'
+        sql_column_is:
+        - e5c4cd7d-3c38-4100-908f-4a237c178d62
+        - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+        - 6b12a160-bc47-422b-8741-d099bc15959e
+        sql_source: table
+        term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+    description: The elapsed time in hours between the scheduled meeting and when
+      the minutes were marked as abandoned. Useful for tracking how quickly unviable
+      minutes are formally closed out.
+  - name: meeting_minutes_finalization_cycle_time_hours
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.created_at))
+          / 3600.0
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 8b861d1a-762c-4630-a868-78f94bdc0a2b
+        ossie_expression: EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.created_at))
+          / 3600.0
+        sql: SELECT EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.created_at))
+          / 3600.0 AS "Meeting Minutes Finalization Cycle Time Hours" FROM public.minutes
+        sql_column_is:
+        - c7f08030-263d-40b9-ad30-4b35f857be31
+        - 6e2b8e36-4ef4-4233-8a32-db228aadae84
+        sql_source: table
+        term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+    description: The elapsed time in hours between when a minutes record was created
+      and when it was finalized. Measures the end-to-end authoring and approval cycle,
+      a standard process cycle-time KPI.
+  - name: meeting_minutes_finalized_revision_version
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: public.minutes.version * 1.0
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: d15b2cbe-e7be-4b50-a32a-9a0ae51bac15
+        ossie_expression: public.minutes.version * 1.0
+        sql: SELECT public.minutes.version * 1.0 AS "Meeting Minutes Finalized Revision
+          Version" FROM public.minutes WHERE public.minutes.status = 'Finalized'
+        sql_column_is:
+        - 5027110d-4d72-469e-98a6-45d7dfec240c
+        - 6b12a160-bc47-422b-8741-d099bc15959e
+        sql_source: table
+        term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+    description: The revision version number for minutes that have reached Finalized
+      status. Indicates document maturity and rework effort — higher versions signal
+      more iterative review cycles, a standard document quality metric.
+  - name: meeting_minutes_post_meeting_finalization_lag_hours
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.scheduled_for))
+          / 3600.0
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 7ac50e38-c462-407e-a36c-789517e08660
+        ossie_expression: EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.scheduled_for))
+          / 3600.0
+        sql: SELECT EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.scheduled_for))
+          / 3600.0 AS "Meeting Minutes Post-Meeting Finalization Lag Hours" FROM public.minutes
+        sql_column_is:
+        - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+        - 6e2b8e36-4ef4-4233-8a32-db228aadae84
+        sql_source: table
+        term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+    description: The elapsed time in hours between the scheduled meeting start and
+      the finalization of its minutes. A key governance and compliance KPI tracking
+      how promptly meeting outcomes are formally recorded.
+  - name: meeting_minutes_preparation_lead_time_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.minutes.scheduled_for - public.minutes.created_at))
+          / 86400.0
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: ee149044-620d-4948-86aa-0c8e71c03677
+        ossie_expression: EXTRACT(EPOCH FROM (public.minutes.scheduled_for - public.minutes.created_at))
+          / 86400.0
+        sql: SELECT EXTRACT(EPOCH FROM (public.minutes.scheduled_for - public.minutes.created_at))
+          / 86400.0 AS "Meeting Minutes Preparation Lead Time Days" FROM public.minutes
+        sql_column_is:
+        - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+        - c7f08030-263d-40b9-ad30-4b35f857be31
+        sql_source: table
+        term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+    description: The number of days between the creation of the minutes record and
+      the scheduled meeting time. Reflects how far ahead minutes are drafted, a standard
+      lead-time KPI used in meeting governance frameworks.
+  - name: minutes_attendees
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: public.minutes.*
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 36db5b01-0cb4-480b-9678-5006f34f4b6d
+        ossie_expression: public.minutes.*
+        sql: "SELECT\n    public.minutes.*,\n    public.users.*\nFROM public.minutes_attendees\n\
+          JOIN public.minutes\n    ON public.minutes_attendees.minutes_id = public.minutes.id\n\
+          JOIN public.users\n    ON public.minutes_attendees.user_id = public.users.id"
+        sql_column_is:
+        - cb05be51-1dcf-4d92-9d71-3edcf10eaeab
+        - c92582bc-66e8-4965-881b-8320ec633e5e
+        - 854c72a5-46b7-4447-b49f-97983151a8cf
+        - 3e6582a2-0b93-4b39-94d9-d913f0e41924
+        - c7f08030-263d-40b9-ad30-4b35f857be31
+        - da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+        - 50293501-6fc0-4309-9738-15c1897ca7d4
+        - 287f8d8d-e260-4e4a-b77c-d782c2633a53
+        - 6b12a160-bc47-422b-8741-d099bc15959e
+        - e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+        - 5027110d-4d72-469e-98a6-45d7dfec240c
+        - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+        - 1ae516f5-a448-4f7d-9d3e-654c7d2f5482
+        - 76871468-eb9b-4747-9fbd-277bf92d0d41
+        - c049af99-6667-406e-b4e7-368c08c672bb
+        - 8dab0e24-f42c-4b4b-8c19-febb87e609c4
+        - 275dc98c-4472-4e27-bae5-25aa265fe451
+        - 0a046277-06b2-4475-abc9-49e07bfd5761
+        - 6e2b8e36-4ef4-4233-8a32-db228aadae84
+        - 2b976af4-bca4-45f1-a17e-1d47f46f6d8d
+        - e5c4cd7d-3c38-4100-908f-4a237c178d62
+        - b225172a-2562-4810-b3aa-4e294daa5a41
+        - 37f00f22-1804-454a-a704-04fec72a57c2
+        sql_source: bridge_table
+        term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+    description: Represents the many-to-many relationship between meeting minutes
+      and the users who attended them. Each row in public.minutes_attendees links
+      a specific set of minutes to a participating user, allowing a single meeting's
+      minutes to be associated with multiple attendees and a single user to appear
+      across multiple minutes records.
+  - name: series_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: series_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: abandoned_by
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: abandoned_by
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: finalized_by
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: finalized_by
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: previous_minutes_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: previous_minutes_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: meeting_series
+  source: docket.public.meeting_series
+  description: Represents a recurring series of meetings, capturing its identity,
+    lifecycle status, external calendar reference, and audit timestamps.
+  primary_key:
+  - meeting_series_id
+  fields:
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Date and time (with time zone) when the meeting series record was
+      first created.
+  - name: meeting_series_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Uniquely identifies a meeting series record, referenced by meeting
+      minutes and participant assignments.
+  - name: external_calendar_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: external_calendar_id
+    datatype: String
+    description: Identifier referencing this meeting series in an external calendar
+      system such as Outlook.
+  - name: status
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: status
+    datatype: String
+    description: Current lifecycle stage of the meeting series, indicating whether
+      it is active or otherwise.
+  - name: updated_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: updated_at
+    datatype: DateTimeTz
+    description: Date and time (with time zone) when the meeting series record was
+      last modified.
+  - name: project
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: project
+    datatype: String
+    description: Name of the project with which the meeting series is associated.
+  - name: meeting_series_name
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: name
+    datatype: String
+    description: Human-readable label for the meeting series, typically reflecting
+      the associated team or project and its recurrence cadence.
+  - name: created_by
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_by
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: series_participant
+  source: docket.public.series_participants
+  description: Represents an individual participant assigned to a meeting series,
+    capturing their role and when they were added.
+  primary_key:
+  - series_participant_id
+  fields:
+  - name: series_participant_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Uniquely identifies each series participant record as a UUID.
+  - name: participant_role
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: role
+    datatype: String
+    description: Describes the participant's function within the meeting series, such
+      as Invited, Moderator, or Informed.
+  - name: added_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: added_at
+    datatype: DateTimeTz
+    description: Records the date and time, including time zone, when the participant
+      was added to the meeting series.
+  - name: user_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: user_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: series_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: series_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: topic
+  source: docket.public.topics
+  description: An agenda item within a Meeting Minutes record. Recurring topics carry
+    forward to subsequent meetings via source_topic_id and may be renamed across meetings
+    (sometimes dropping an external ticket/JIRA key from the topic title even though
+    child action_items, info_items, or ancestor topics in the source_topic_id chain
+    still carry that key). When counting finalized agenda appearances of an external
+    ticket or reference code, filter to minutes.status = 'Finalized' and match distinct
+    finalized topics whose title, child action_items.title, child info_items.text,
+    or source_topic_id lineage references the identifier.
+  primary_key:
+  - topic_id
+  fields:
+  - name: sort_order
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: sort_order
+    datatype: Integer
+    description: Numeric value that determines the sequential display order of topics
+      within a meeting minutes record.
+  - name: topic_type
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: type
+    datatype: String
+    description: Classifies the topic as a regularly scheduled agenda item ('Recurring')
+      or an unplanned one ('Adhoc').
+  - name: is_skipped
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: is_skipped
+    datatype: Boolean
+    description: True means the topic appeared on the meeting agenda (carried forward)
+      but was bypassed without discussion; False means it was actively discussed.
+  - name: updated_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: updated_at
+    datatype: DateTimeTz
+    description: Timezone-aware timestamp recording when the topic record was most
+      recently modified.
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Timezone-aware timestamp recording when the topic record was first
+      created.
+  - name: is_open
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: is_open
+    datatype: Boolean
+    description: Flags whether the topic is still open (true) or has been closed and
+      resolved (false).
+  - name: title
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: title
+    datatype: String
+    description: 'Agenda heading for the topic. Note: recurring topics carried forward
+      via source_topic_id may be renamed so an external ticket code (e.g., JIRA key)
+      disappears from topics.title while remaining on child action_items.title, info_items.text,
+      or ancestor topics. Search across topic title, child action items/info items,
+      and source_topic_id lineage when counting agenda appearances.'
+  - name: topic_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Unique UUID identifying a topic record, referenced by action items,
+      info items, topic labels, and child topics.
+  - name: topic_age_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: EXTRACT(EPOCH FROM (public.topics.updated_at - public.topics.created_at))
+          / 86400
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 181401ef-6a0a-4906-ae30-a502e0b279c3
+        ossie_expression: EXTRACT(EPOCH FROM (public.topics.updated_at - public.topics.created_at))
+          / 86400
+        sql: SELECT EXTRACT(EPOCH FROM (public.topics.updated_at - public.topics.created_at))
+          / 86400 AS "Topic Age Days" FROM public.topics
+        sql_column_is:
+        - 3b9f0701-1ec9-4186-9dbb-cec7b964611c
+        - ed832596-8576-4740-a602-b803a2106fb9
+        sql_source: table
+        term_id: d54b0e86-813c-499f-be1a-32b4ca6da155
+    description: Number of calendar days elapsed between a topic's creation and its
+      last update — a cycle-time indicator showing how long a topic has been in play
+      within the meeting cadence.
+  - name: topic_open_adhoc_indicator
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: CASE WHEN public.topics.type = 'Adhoc' AND public.topics.is_open
+          = TRUE THEN 1 ELSE 0 END
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 7b0050ce-03e1-4299-b722-3fdc103a73a2
+        ossie_expression: CASE WHEN public.topics.type = 'Adhoc' AND public.topics.is_open
+          = TRUE THEN 1 ELSE 0 END
+        sql: SELECT CASE WHEN public.topics.type = 'Adhoc' AND public.topics.is_open
+          = TRUE THEN 1 ELSE 0 END AS "Topic Open Adhoc Indicator" FROM public.topics
+        sql_column_is:
+        - 93e8fa16-dd8b-4391-a499-c82481429677
+        - a087e668-8d46-4346-ab1a-8b303dd75680
+        sql_source: table
+        term_id: d54b0e86-813c-499f-be1a-32b4ca6da155
+    description: Row-level flag (1/0) identifying topics that are ad-hoc in nature
+      AND still unresolved — a triage metric highlighting unplanned work that remains
+      outstanding, relevant to backlog and scope-creep monitoring.
+  - name: topic_skipped_open_indicator
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: CASE WHEN public.topics.is_skipped = TRUE AND public.topics.is_open
+          = TRUE THEN 1 ELSE 0 END
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: dbb977e6-4596-40c3-8afd-07992ee23fab
+        ossie_expression: CASE WHEN public.topics.is_skipped = TRUE AND public.topics.is_open
+          = TRUE THEN 1 ELSE 0 END
+        sql: SELECT CASE WHEN public.topics.is_skipped = TRUE AND public.topics.is_open
+          = TRUE THEN 1 ELSE 0 END AS "Topic Skipped Open Indicator" FROM public.topics
+        sql_column_is:
+        - bcf074ca-1793-4d6b-8a4d-32a810f9f78e
+        - a087e668-8d46-4346-ab1a-8b303dd75680
+        sql_source: table
+        term_id: d54b0e86-813c-499f-be1a-32b4ca6da155
+    description: Row-level flag (1/0) identifying topics that were skipped during
+      a meeting yet remain open — an anomaly/quality metric surfacing unresolved items
+      that were bypassed, useful for meeting effectiveness analysis.
+  - name: minutes_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: minutes_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: responsible_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: responsible_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+  - name: source_topic_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: source_topic_id
+    datatype: String
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: key_column
+- name: user
+  source: docket.public.users
+  description: Represents an individual user account within the system, including
+    their identity, contact details, external system linkage, and record lifecycle
+    metadata.
+  primary_key:
+  - user_id
+  fields:
+  - name: display_name
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: display_name
+    datatype: String
+    description: The user's full name as it appears across the application interface,
+      such as in meeting or action item displays.
+  - name: external_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: external_id
+    datatype: String
+    description: An identifier that links this user account to the corresponding record
+      in an external integrated system.
+  - name: created_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: created_at
+    datatype: DateTimeTz
+    description: Timezone-aware timestamp recording when the user account was first
+      created in the system.
+  - name: user_id
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: id
+    datatype: String
+    description: Unique UUID that identifies a user account and is referenced by action
+      items, notes, meeting series, and other related records.
+  - name: updated_at
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: updated_at
+    datatype: DateTimeTz
+    description: Timezone-aware timestamp recording when the user account was most
+      recently modified.
+  - name: email_address
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: email
+    datatype: String
+    description: The user's email address, serving as their login credential and primary
+      contact channel for communications.
+  - name: user_account_age_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: (CURRENT_TIMESTAMP() - public.users.created_at) / INTERVAL '1'
+          DAY
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 535ea696-6df8-4531-a1a7-89faba19149d
+        ossie_expression: (CURRENT_TIMESTAMP() - public.users.created_at) / INTERVAL
+          '1' DAY
+        sql: SELECT (CURRENT_TIMESTAMP - public.users.created_at) / INTERVAL '1 day'
+          AS "User Account Age Days" FROM public.users
+        sql_column_is:
+        - e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+        sql_source: table
+        term_id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+    description: The number of days elapsed since the user account was created, indicating
+      account tenure or longevity.
+  - name: user_days_since_last_update
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: (CURRENT_TIMESTAMP() - public.users.updated_at) / INTERVAL '1'
+          DAY
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 4804b2ec-630d-4821-9605-edc5fabb61c3
+        ossie_expression: (CURRENT_TIMESTAMP() - public.users.updated_at) / INTERVAL
+          '1' DAY
+        sql: SELECT (CURRENT_TIMESTAMP - public.users.updated_at) / INTERVAL '1 day'
+          AS "User Days Since Last Update" FROM public.users
+        sql_column_is:
+        - c049af99-6667-406e-b4e7-368c08c672bb
+        sql_source: table
+        term_id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+    description: The number of days elapsed since the user record was last modified,
+      useful for identifying stale or inactive accounts.
+  - name: user_record_update_lag_days
+    expression:
+      nonportable_dialects:
+      - dialect: ANSI_SQL
+        expression: (public.users.updated_at - public.users.created_at) / INTERVAL
+          '1' DAY
+    nonportable_extensions:
+    - vendor_name: NVIDIA_AUTO_ONTOLOGY
+      data:
+        entity: sql_attribute
+        id: 1bafec5b-4c24-4dca-a6ad-1210431f0c34
+        ossie_expression: (public.users.updated_at - public.users.created_at) / INTERVAL
+          '1' DAY
+        sql: SELECT (public.users.updated_at - public.users.created_at) / INTERVAL
+          '1 day' AS "User Record Update Lag Days" FROM public.users
+        sql_column_is:
+        - c049af99-6667-406e-b4e7-368c08c672bb
+        - e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+        sql_source: table
+        term_id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+    description: The number of days between the initial account creation and the most
+      recent modification, indicating how quickly or frequently a user profile is
+      maintained after onboarding.
+nonportable_extensions:
+- vendor_name: NVIDIA_AUTO_ONTOLOGY
+  data:
+    model_name: docket
+    native_document:
+      data_layer:
+        databases:
+        - dialect: postgres
+          id: b8569954-8f22-459e-964f-79bce8b1d2eb
+          schemas:
+          - database_name: docket
+            id: 955b528a-4e5d-4859-8563-6104f0e935d5
+            name: public
+            tables:
+            - columns:
+              - description: The action item this label assignment belongs to, referencing
+                  the associated record in the action_items table.
+                id: 67f4e2ae-d635-469a-ad2e-f97a14c4dce6
+                is_nullable: false
+                is_unique: true
+                name: action_item_id
+                sample_values: []
+                type: character varying
+              - description: The label applied to the action item, referencing the
+                  associated record in the labels table.
+                id: cc8d3932-c34d-4ff3-8626-8bc32c5893e6
+                is_nullable: false
+                is_unique: false
+                name: label_id
+                sample_values:
+                - 5d3f60c8-f24b-408b-9438-a58528118e70
+                - 2c9468b3-19bc-44d5-b47c-1c00b7e580fc
+                - d918321d-23f9-4985-ab02-5a4416a5e3f4
+                - 3f691f2c-d387-4deb-a27c-d9083f167e36
+                - edea5f10-a118-498a-9a8f-01601d899e44
+                type: character varying
+              description: ''
+              id: afaf2000-8245-4964-a5e3-24f609074879
+              name: action_item_labels
+              pk:
+              - action_item_id
+              - label_id
+              type: base table
+            - columns:
+              - description: Unique identifier for each action item note record.
+                id: dbd4dea9-7a57-483f-9985-41e3f9e46eca
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The action item this note is attached to, referencing
+                  action_items.id.
+                id: c9ee8c43-f1ec-449f-bc81-9a4c507006c0
+                is_nullable: false
+                is_unique: true
+                name: action_item_id
+                sample_values: []
+                type: character varying
+              - description: The written content of the note, such as a transcript
+                  excerpt, status update, or blocker description related to the action
+                  item.
+                id: 7d98ff30-b8a1-4834-91e4-37609f53b737
+                is_nullable: false
+                is_unique: true
+                name: text
+                sample_values: []
+                type: text
+              - description: The meeting phase during which the note was created,
+                  either during the meeting ('Meeting') or after it ('PostMeeting').
+                id: fb7a7b54-130e-4765-a0f1-dc1162c0aecd
+                is_nullable: false
+                is_unique: false
+                name: phase
+                sample_values:
+                - Meeting
+                - PostMeeting
+                type: character varying
+              - description: The user who authored the note, referencing users.id.
+                id: 7057b0f8-c198-4bf6-b435-6aecbb1f3a20
+                is_nullable: false
+                is_unique: false
+                name: author_id
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                - cb67fec3-3980-4925-a8fa-a5c93db76028
+                - df93cb84-a652-41ae-b767-cb7cc12f0eb2
+                type: character varying
+              - description: The timestamp (with time zone) when the note was created.
+                id: 41c13754-bb27-4d71-9f00-a9b50ae69aab
+                is_nullable: false
+                is_unique: true
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: fb3c6d8b-5b8e-4dde-861f-f4f56afcf892
+              name: action_item_notes
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: Unique identifier (UUID) for each action item record.
+                id: 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The topic this action item belongs to, referencing the
+                  parent record in the topics table.
+                id: f5e43958-fa6a-4159-a9c0-07657c0a1667
+                is_nullable: false
+                is_unique: false
+                name: topic_id
+                sample_values:
+                - 5dc1c80b-68ec-42c2-bb20-825ce404e508
+                - 62b1b463-fd64-4062-803b-e4228374fe19
+                - 8b7678f8-c7e0-4053-944f-1b0fa980f992
+                - 8bad76a7-d7b1-4e02-9925-b38ae3f7db83
+                - 0e1f3914-add6-4a77-b41d-ecdc2fb265af
+                - 061e2917-2439-430d-b5cb-a563f900cd05
+                - af2d2ee3-15f4-432b-ae37-22d543aa0ce8
+                - 55a31bbb-c75e-4694-9ffd-3caca74aeaaf
+                - 7b2bbf0f-da3a-4bea-b55f-97bf598b71e6
+                - cfa0c961-d446-45f4-ae04-a8ae443d766f
+                - d2d42982-8df9-45d3-b4fc-1e97ff0ffe5f
+                type: character varying
+              - description: The original action item from which this action item
+                  was derived, referencing another record in the action_items table
+                  (self-referential).
+                id: 70113d1a-e33b-40b7-aa54-baf82248dba8
+                is_nullable: true
+                is_unique: false
+                name: source_action_item_id
+                sample_values:
+                - b365bbab-1f88-4e18-8991-0b20f56a2b30
+                - bd2c90da-caa9-4a75-8087-4eceaac379d2
+                - f6dc503b-5a13-410e-85d5-6925c8e39542
+                - 41a3d9f2-2d56-42e2-8702-cef9591db0a4
+                - 049c9bc3-5f8a-46e9-b3eb-c38ece121540
+                type: character varying
+              - description: Short descriptive label summarising the work to be done
+                  for this action item, often including a project or change order
+                  reference code.
+                id: 6aab9a6f-5ed8-4fcc-9646-4e369912e453
+                is_nullable: false
+                is_unique: false
+                name: title
+                sample_values:
+                - Fix font embedding in PDF/X-4 export (PROJ-1234)
+                - Build PDF/X-4 export service for PROJ-1234
+                - Provide ICC color profiles for PROJ-1234
+                - Approve Azure AD app registration for PROJ-1100
+                - Estimate engineering and QA effort for CHG-0412 multi-brand headers
+                - Log extra CHG-0412 discovery hours in timesheet for change order
+                  backup
+                - Stand up isolated PDF/X-4 QA validator for PROJ-1234
+                - Compile CHG-0412 evidence log from Oct meetings
+                - Complete Contoso staging DB migration (CONT-201)
+                - Run automated regression suite on PROJ-1234 print proofs
+                - Verify Contoso regression test suite (CONT-201)
+                - Deliver signed effort estimate for CHG-0412
+                - Draft formal Change Order CHG-0412 SOW addendum for Elena
+                type: character varying
+              - description: The user accountable for completing this action item,
+                  referencing a record in the users table.
+                id: c36d41ee-ba73-45a9-8238-f3645220c481
+                is_nullable: false
+                is_unique: false
+                name: responsible_id
+                sample_values:
+                - 9e1db812-3831-4e03-aa72-82314db67662
+                - df93cb84-a652-41ae-b767-cb7cc12f0eb2
+                - cb67fec3-3980-4925-a8fa-a5c93db76028
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                - 120de47d-9d63-4b14-a3ed-1c78a6a94ca9
+                type: character varying
+              - description: The date by which this action item is expected to be
+                  completed.
+                id: 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+                is_nullable: true
+                is_unique: false
+                name: due_date
+                sample_values: []
+                type: date
+              - description: 'Numeric ranking indicating the relative urgency of this
+                  action item (observed values: 1, 2, 3).'
+                id: b469f174-3d68-405e-ad86-77cb985234bf
+                is_nullable: false
+                is_unique: false
+                name: priority
+                sample_values:
+                - 2
+                - 1
+                - 3
+                type: integer
+              - description: Current lifecycle state of the action item (e.g., Open,
+                  Done, Deferred, Abandoned).
+                id: 65ea3b07-613a-4297-be75-886040e9ae60
+                is_nullable: false
+                is_unique: false
+                name: status
+                sample_values:
+                - Done
+                - Open
+                - Deferred
+                - Abandoned
+                type: character varying
+              - description: Indicates whether this action item repeats on a recurring
+                  schedule.
+                id: 69a1e25c-98c5-455d-b533-d9a0529558cd
+                is_nullable: false
+                is_unique: false
+                name: is_recurring
+                sample_values:
+                - true
+                - false
+                type: boolean
+              - description: Indicates whether this action item was assigned to the
+                  responsible user without their presence or direct acknowledgement
+                  at the time of assignment.
+                id: cccbb846-1c09-4ead-92c8-3fb7eed9e3c0
+                is_nullable: false
+                is_unique: false
+                name: assigned_in_absentia
+                sample_values:
+                - false
+                - true
+                type: boolean
+              - description: The user who created this action item, referencing a
+                  record in the users table.
+                id: 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+                is_nullable: false
+                is_unique: false
+                name: created_by
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                type: character varying
+              - description: Timestamp recording when this action item was first created.
+                id: 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+                is_nullable: false
+                is_unique: false
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: Timestamp recording when this action item was most recently
+                  modified.
+                id: 449d1965-4173-47b9-b22c-2e05be59fc22
+                is_nullable: false
+                is_unique: false
+                name: updated_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: 992da312-93ab-49cb-95c2-e8152ae5c34b
+              name: action_items
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: Unique identifier (UUID) for each information item.
+                id: 67f5a798-3456-42cf-915c-630876197a1c
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The topic this information item belongs to, referencing
+                  topics.id.
+                id: a45b9dd7-43e0-462d-9860-a8f8b63b2da9
+                is_nullable: false
+                is_unique: true
+                name: topic_id
+                sample_values: []
+                type: character varying
+              - description: The full text content of the information item, capturing
+                  notes, decisions, or observations related to the topic.
+                id: 032791a5-66c2-4942-b5a3-a04be63e37a3
+                is_nullable: false
+                is_unique: true
+                name: text
+                sample_values: []
+                type: text
+              - description: The date on which the information item was pinned for
+                  prominence or reference.
+                id: fceb6823-95fa-4ca6-8dfa-94fa39c09005
+                is_nullable: true
+                is_unique: false
+                name: pinned_date
+                sample_values: []
+                type: date
+              - description: The user who created the information item, referencing
+                  users.id.
+                id: e8134b79-9246-4049-9ba8-8d5c60943a73
+                is_nullable: false
+                is_unique: false
+                name: created_by
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                type: character varying
+              - description: The timestamp (with time zone) when the information item
+                  was created.
+                id: b90531db-2444-4278-bdc3-9745e0dc1ed9
+                is_nullable: false
+                is_unique: false
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: The timestamp (with time zone) when the information item
+                  was last updated.
+                id: 052508b0-26b5-4a25-b43a-911af4ae693a
+                is_nullable: false
+                is_unique: false
+                name: updated_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: 9726c837-b89a-4a8d-879a-0d5cc0f4c2ae
+              name: info_items
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: Unique identifier for each label record, stored as a
+                  UUID.
+                id: 3e5469d7-fe76-4695-8c15-6a163a21d66d
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The display name of the label as shown to users (e.g.,
+                  'Decision', 'Status:GREEN').
+                id: f143b756-2886-4b16-ba55-83ee2f7e5285
+                is_nullable: false
+                is_unique: true
+                name: name
+                sample_values:
+                - Decision
+                - Proposal
+                - New
+                - Status:GREEN
+                - Status:YELLOW
+                type: character varying
+              - description: The grouping category the label belongs to (e.g., 'Action',
+                  'Status').
+                id: 751c102d-9230-4996-ab6a-d5db2c203a8b
+                is_nullable: false
+                is_unique: false
+                name: category
+                sample_values:
+                - Action
+                - Status
+                type: character varying
+              - description: The hex color code used to visually represent the label
+                  in the interface.
+                id: 10b4b6cc-3e10-4aa5-8f02-3e25a353268c
+                is_nullable: true
+                is_unique: true
+                name: color
+                sample_values:
+                - '#3b82f6'
+                - '#8b5cf6'
+                - '#06b6d4'
+                - '#22c55e'
+                - '#eab308'
+                type: character varying
+              - description: Indicates whether the label is a built-in system-defined
+                  label rather than a user-created one.
+                id: 8c093a44-f6fe-4548-a4bf-b135742c29bc
+                is_nullable: false
+                is_unique: false
+                name: is_system
+                sample_values:
+                - true
+                type: boolean
+              - description: The timestamp (with time zone) recording when the label
+                  was created.
+                id: fa1d868d-e010-46b8-be52-559a02f08de4
+                is_nullable: false
+                is_unique: false
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: cce519b7-a4fc-405d-97ae-87b3682bee65
+              name: labels
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: Unique identifier for the meeting series record.
+                id: f371f2b6-c013-4744-b671-1e49e2666171
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: Human-readable name of the meeting series, typically
+                  including the project or team context and recurrence cadence.
+                id: 1c24cc89-d22b-4eac-bd78-48564c69b8cd
+                is_nullable: false
+                is_unique: true
+                name: name
+                sample_values:
+                - Internal DesignCo PM & QA Sync
+                type: character varying
+              - description: The name of the project this meeting series is associated
+                  with.
+                id: 4a43926b-94c5-4aa6-935e-941fdfea8157
+                is_nullable: true
+                is_unique: false
+                name: project
+                sample_values:
+                - Acme Portal
+                - Contoso Billing
+                type: character varying
+              - description: Current lifecycle status of the meeting series (e.g.,
+                  Active).
+                id: cfe761b9-b074-4b28-ad24-0a1d14e62ca6
+                is_nullable: false
+                is_unique: false
+                name: status
+                sample_values:
+                - Active
+                type: character varying
+              - description: The identifier used to reference this meeting series
+                  in an external calendar system (e.g., Outlook).
+                id: 8e981033-8a61-4de5-9804-49631e3225b4
+                is_nullable: true
+                is_unique: true
+                name: external_calendar_id
+                sample_values:
+                - outlook-series-acme-weekly-001
+                - outlook-series-designco-pm-002
+                - outlook-series-contoso-003
+                type: character varying
+              - description: The user who created this meeting series, referencing
+                  users.id.
+                id: fa5c2bcd-efee-4e99-b3db-a43ebf6e469d
+                is_nullable: false
+                is_unique: false
+                name: created_by
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                type: character varying
+              - description: Timestamp indicating when the meeting series record was
+                  first created.
+                id: db093838-b596-43c9-a6de-147e6c8e746f
+                is_nullable: false
+                is_unique: false
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: Timestamp indicating when the meeting series record was
+                  last modified.
+                id: 38759d46-b630-4f90-915c-d1e45e8ddefb
+                is_nullable: false
+                is_unique: false
+                name: updated_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: 268d1c34-714e-438d-9c7b-6bcc590f665e
+              name: meeting_series
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: Unique identifier for each minutes record.
+                id: da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The meeting series these minutes belong to, referencing
+                  meeting_series.id.
+                id: 275dc98c-4472-4e27-bae5-25aa265fe451
+                is_nullable: false
+                is_unique: false
+                name: series_id
+                sample_values:
+                - 60caf647-19bb-4264-9f88-0dd564064e97
+                - eb28e885-943f-4ac0-9d47-0c8512037b45
+                - 4f4bce22-7639-42ab-8358-2e66851230d6
+                type: character varying
+              - description: The immediately preceding minutes record in the same
+                  series, enabling a chronological chain of meeting minutes.
+                id: c92582bc-66e8-4965-881b-8320ec633e5e
+                is_nullable: true
+                is_unique: true
+                name: previous_minutes_id
+                sample_values: []
+                type: character varying
+              - description: The date and time the meeting covered by these minutes
+                  was scheduled to occur.
+                id: cacf3003-01c8-4d41-be65-e4ea7a426b4b
+                is_nullable: false
+                is_unique: true
+                name: scheduled_for
+                sample_values: []
+                type: timestamp with time zone
+              - description: The current lifecycle state of the minutes (e.g., Draft,
+                  Finalized, or Abandoned).
+                id: 6b12a160-bc47-422b-8741-d099bc15959e
+                is_nullable: false
+                is_unique: false
+                name: status
+                sample_values:
+                - Finalized
+                - Abandoned
+                - Draft
+                type: character varying
+              - description: The revision version number of the minutes document.
+                id: 5027110d-4d72-469e-98a6-45d7dfec240c
+                is_nullable: false
+                is_unique: false
+                name: version
+                sample_values:
+                - 1
+                - 0
+                type: integer
+              - description: The timestamp at which the minutes were finalized.
+                id: 6e2b8e36-4ef4-4233-8a32-db228aadae84
+                is_nullable: true
+                is_unique: true
+                name: finalized_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: The user who finalized the minutes, referencing users.id.
+                id: 2b976af4-bca4-45f1-a17e-1d47f46f6d8d
+                is_nullable: true
+                is_unique: false
+                name: finalized_by
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                type: character varying
+              - description: The timestamp at which the minutes were marked as abandoned.
+                id: e5c4cd7d-3c38-4100-908f-4a237c178d62
+                is_nullable: true
+                is_unique: true
+                name: abandoned_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: The user who abandoned the minutes, referencing users.id.
+                id: 1ae516f5-a448-4f7d-9d3e-654c7d2f5482
+                is_nullable: true
+                is_unique: true
+                name: abandoned_by
+                sample_values: []
+                type: character varying
+              - description: A free-text explanation of why the minutes were abandoned,
+                  including any disposition of outstanding agenda items.
+                id: 76871468-eb9b-4747-9fbd-277bf92d0d41
+                is_nullable: true
+                is_unique: true
+                name: abandonment_note
+                sample_values: []
+                type: text
+              - description: A free-text note that applies to the meeting as a whole
+                  rather than to any individual agenda item.
+                id: cb05be51-1dcf-4d92-9d71-3edcf10eaeab
+                is_nullable: true
+                is_unique: false
+                name: global_note
+                sample_values:
+                - November pilot hard deadline is Nov 15.
+                type: text
+              - description: Indicates whether the global note is pinned for prominent
+                  display.
+                id: 50293501-6fc0-4309-9738-15c1897ca7d4
+                is_nullable: false
+                is_unique: false
+                name: global_note_pinned
+                sample_values:
+                - false
+                - true
+                type: boolean
+              - description: The timestamp at which the minutes record was first created.
+                id: c7f08030-263d-40b9-ad30-4b35f857be31
+                is_nullable: false
+                is_unique: true
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: The timestamp at which the minutes record was last modified.
+                id: 3e6582a2-0b93-4b39-94d9-d913f0e41924
+                is_nullable: false
+                is_unique: true
+                name: updated_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: 3f284414-bfb7-4f1d-940f-428f5d1aed5b
+              name: minutes
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: The identifier of the meeting minutes record (referencing
+                  minutes.id) that this attendee entry belongs to.
+                id: 0a046277-06b2-4475-abc9-49e07bfd5761
+                is_nullable: false
+                is_unique: false
+                name: minutes_id
+                sample_values:
+                - ad45b5d9-548f-4ae9-bc6e-c178ce1d654e
+                - af38a5a9-132e-464b-9184-4793cc4938d2
+                - f15e2ddb-f14d-4ba1-b26c-073525a5500c
+                - 1842a312-89e8-4bdc-8aff-a696232a4cfd
+                - e1b7fb96-0f1f-4ab0-926c-0165b34a9f2f
+                - e3c8dff0-f6fb-4837-8dc9-7a44175704ef
+                type: character varying
+              - description: The identifier of the user (referencing users.id) who
+                  attended the meeting associated with the minutes record.
+                id: 37f00f22-1804-454a-a704-04fec72a57c2
+                is_nullable: false
+                is_unique: false
+                name: user_id
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                - 9e1db812-3831-4e03-aa72-82314db67662
+                - df93cb84-a652-41ae-b767-cb7cc12f0eb2
+                - 120de47d-9d63-4b14-a3ed-1c78a6a94ca9
+                - cb67fec3-3980-4925-a8fa-a5c93db76028
+                type: character varying
+              description: ''
+              id: b5de8850-6ca1-43c0-9a43-ae38d9596704
+              name: minutes_attendees
+              pk:
+              - minutes_id
+              - user_id
+              type: base table
+            - columns:
+              - description: Unique identifier (UUID) for each series participant
+                  record.
+                id: 593a11e2-ca8d-4a6e-9677-d02695a9a8b9
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The meeting series this participant record belongs to,
+                  referencing meeting_series.id.
+                id: 55c92b6a-dff4-4705-a105-70ea4cad3fe3
+                is_nullable: false
+                is_unique: false
+                name: series_id
+                sample_values:
+                - 60caf647-19bb-4264-9f88-0dd564064e97
+                - eb28e885-943f-4ac0-9d47-0c8512037b45
+                - 4f4bce22-7639-42ab-8358-2e66851230d6
+                type: character varying
+              - description: The user participating in the meeting series, referencing
+                  users.id.
+                id: c70a8212-dfb2-426c-92d3-934a96b03ff5
+                is_nullable: false
+                is_unique: false
+                name: user_id
+                sample_values:
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                - 9e1db812-3831-4e03-aa72-82314db67662
+                - df93cb84-a652-41ae-b767-cb7cc12f0eb2
+                - 120de47d-9d63-4b14-a3ed-1c78a6a94ca9
+                - cb67fec3-3980-4925-a8fa-a5c93db76028
+                - 3b128747-9a22-46fc-9dcb-6faee95c1804
+                type: character varying
+              - description: The role assigned to the participant within the meeting
+                  series (e.g., Invited, Moderator, Informed).
+                id: e6da549a-cd4c-4e4f-838a-15c57e33e64b
+                is_nullable: false
+                is_unique: false
+                name: role
+                sample_values:
+                - Invited
+                - Moderator
+                - Informed
+                type: character varying
+              - description: The timestamp (with time zone) when the participant was
+                  added to the meeting series.
+                id: 2740b6d5-d213-4ebf-9dc0-682f561a0729
+                is_nullable: false
+                is_unique: false
+                name: added_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: 75d0d79d-0a86-468a-9a38-fc12347b42f1
+              name: series_participants
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: The topic that this label association belongs to, referencing
+                  topics.id.
+                id: d759219c-b4a5-43ce-8c28-3775be46a6b0
+                is_nullable: false
+                is_unique: true
+                name: topic_id
+                sample_values: []
+                type: character varying
+              - description: The label assigned to the topic, referencing labels.id.
+                id: 8b2a946f-4f6a-4942-a15e-2f7bc120134a
+                is_nullable: false
+                is_unique: true
+                name: label_id
+                sample_values: []
+                type: character varying
+              description: ''
+              id: 8dabcb66-2fce-4cd6-810c-8ebc43f44bd5
+              name: topic_labels
+              pk:
+              - topic_id
+              - label_id
+              type: base table
+            - columns:
+              - description: Unique identifier (UUID) for each topic record.
+                id: 19c1b907-e41e-48fd-8368-667fb9a60eb3
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The meeting minutes record this topic belongs to, referencing
+                  minutes.id.
+                id: df62db55-2e8d-4667-93c0-46dc400e8c50
+                is_nullable: false
+                is_unique: false
+                name: minutes_id
+                sample_values:
+                - af38a5a9-132e-464b-9184-4793cc4938d2
+                - ad45b5d9-548f-4ae9-bc6e-c178ce1d654e
+                - f15e2ddb-f14d-4ba1-b26c-073525a5500c
+                - 3f5c8029-ec13-43dc-8c18-b52aec610246
+                - 8cab6dc5-a698-4228-ab7c-8b2ed3894d64
+                - 1842a312-89e8-4bdc-8aff-a696232a4cfd
+                - e3c8dff0-f6fb-4837-8dc9-7a44175704ef
+                - e1b7fb96-0f1f-4ab0-926c-0165b34a9f2f
+                type: character varying
+              - description: The parent or originating topic from which this topic
+                  was derived, referencing topics.id (self-referential).
+                id: ecc49079-b8b8-4cee-bd8d-c4cd4fff22ab
+                is_nullable: true
+                is_unique: true
+                name: source_topic_id
+                sample_values: []
+                type: character varying
+              - description: The display name or heading of the topic, often including
+                  project or change-order identifiers (e.g., PROJ-1234, CHG-0412).
+                id: c3a6ae9f-edb5-4689-bad2-7f0a55fd6662
+                is_nullable: false
+                is_unique: false
+                name: title
+                sample_values:
+                - 'PROJ-1234: Print Proof Export Pipeline'
+                - 'Scope Addition: Multi-Brand Header Templates (CHG-0412)'
+                - Print Proof Export Pipeline
+                - Kickoff SSO Sign-Off (PROJ-1100)
+                - QA Readiness & Ticket Triage (PROJ-1234 / CHG-0412)
+                - Contoso Invoice Schema Cutover (CONT-201)
+                - Change Order CHG-0412 Margin & Hours Review
+                type: character varying
+              - description: Indicates whether the topic is a regularly scheduled
+                  item ('Recurring') or an unplanned item ('Adhoc').
+                id: 93e8fa16-dd8b-4391-a499-c82481429677
+                is_nullable: false
+                is_unique: false
+                name: type
+                sample_values:
+                - Recurring
+                - Adhoc
+                type: character varying
+              - description: Indicates whether the topic is still open (true) or has
+                  been closed/resolved (false).
+                id: a087e668-8d46-4346-ab1a-8b303dd75680
+                is_nullable: false
+                is_unique: false
+                name: is_open
+                sample_values:
+                - true
+                - false
+                type: boolean
+              - description: Indicates whether the topic was skipped (true) during
+                  its associated meeting.
+                id: bcf074ca-1793-4d6b-8a4d-32a810f9f78e
+                is_nullable: false
+                is_unique: false
+                name: is_skipped
+                sample_values:
+                - false
+                - true
+                type: boolean
+              - description: Numeric value controlling the display order of topics
+                  within a meeting minutes record.
+                id: 7bb0c682-a26c-4bc0-a44c-bc7fa89491bf
+                is_nullable: false
+                is_unique: false
+                name: sort_order
+                sample_values:
+                - 10
+                - 20
+                type: integer
+              - description: The user accountable for the topic, referencing users.id.
+                id: 212fe5fd-50a8-4c78-9f1e-16e28160eb5c
+                is_nullable: true
+                is_unique: false
+                name: responsible_id
+                sample_values:
+                - 9e1db812-3831-4e03-aa72-82314db67662
+                - 6bbea2a7-9542-4999-a0f2-17caa343211d
+                - 120de47d-9d63-4b14-a3ed-1c78a6a94ca9
+                - df93cb84-a652-41ae-b767-cb7cc12f0eb2
+                type: character varying
+              - description: Timestamp with time zone recording when the topic record
+                  was created.
+                id: ed832596-8576-4740-a602-b803a2106fb9
+                is_nullable: false
+                is_unique: false
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: Timestamp with time zone recording when the topic record
+                  was last updated.
+                id: 3b9f0701-1ec9-4186-9dbb-cec7b964611c
+                is_nullable: false
+                is_unique: false
+                name: updated_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: 686d5d4b-5dcb-4044-a939-661eaa7f6594
+              name: topics
+              pk:
+              - id
+              type: base table
+            - columns:
+              - description: Unique identifier (UUID) for each user record within
+                  the system.
+                id: 854c72a5-46b7-4447-b49f-97983151a8cf
+                is_nullable: false
+                is_unique: true
+                name: id
+                sample_values: []
+                type: character varying
+              - description: The user's email address, used for login and communication.
+                id: b225172a-2562-4810-b3aa-4e294daa5a41
+                is_nullable: false
+                is_unique: true
+                name: email
+                sample_values:
+                - jeff@designco.com
+                - priya@designco.com
+                - marcus@designco.com
+                - elena@acmecorp.com
+                - dave@printvendor.com
+                type: character varying
+              - description: The user's full name as displayed in the application
+                  interface.
+                id: 8dab0e24-f42c-4b4b-8c19-febb87e609c4
+                is_nullable: false
+                is_unique: true
+                name: display_name
+                sample_values:
+                - Jeff Griffith
+                - Priya Patel
+                - Marcus Chen
+                - Elena Rostova
+                - Dave Miller
+                type: character varying
+              - description: An identifier that links the user to a corresponding
+                  record in an external system.
+                id: 287f8d8d-e260-4e4a-b77c-d782c2633a53
+                is_nullable: true
+                is_unique: false
+                name: external_id
+                sample_values: []
+                type: character varying
+              - description: The timestamp (with time zone) when the user record was
+                  first created.
+                id: e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+                is_nullable: false
+                is_unique: false
+                name: created_at
+                sample_values: []
+                type: timestamp with time zone
+              - description: The timestamp (with time zone) when the user record was
+                  last modified.
+                id: c049af99-6667-406e-b4e7-368c08c672bb
+                is_nullable: false
+                is_unique: false
+                name: updated_at
+                sample_values: []
+                type: timestamp with time zone
+              description: ''
+              id: af10ad06-5480-4a29-bb6a-55a4c7b78bc7
+              name: users
+              pk:
+              - id
+              type: base table
+        foreign_keys:
+        - constraint_name: topic_labels_topic_id_fkey
+          source_column_id: d759219c-b4a5-43ce-8c28-3775be46a6b0
+          target_column_id: 19c1b907-e41e-48fd-8368-667fb9a60eb3
+        - constraint_name: action_item_labels_action_item_id_fkey
+          source_column_id: 67f4e2ae-d635-469a-ad2e-f97a14c4dce6
+          target_column_id: 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+        - constraint_name: series_participants_user_id_fkey
+          source_column_id: c70a8212-dfb2-426c-92d3-934a96b03ff5
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: topic_labels_label_id_fkey
+          source_column_id: 8b2a946f-4f6a-4942-a15e-2f7bc120134a
+          target_column_id: 3e5469d7-fe76-4695-8c15-6a163a21d66d
+        - constraint_name: topics_minutes_id_fkey
+          source_column_id: df62db55-2e8d-4667-93c0-46dc400e8c50
+          target_column_id: da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+        - constraint_name: minutes_series_id_fkey
+          source_column_id: 275dc98c-4472-4e27-bae5-25aa265fe451
+          target_column_id: f371f2b6-c013-4744-b671-1e49e2666171
+        - constraint_name: action_items_topic_id_fkey
+          source_column_id: f5e43958-fa6a-4159-a9c0-07657c0a1667
+          target_column_id: 19c1b907-e41e-48fd-8368-667fb9a60eb3
+        - constraint_name: info_items_topic_id_fkey
+          source_column_id: a45b9dd7-43e0-462d-9860-a8f8b63b2da9
+          target_column_id: 19c1b907-e41e-48fd-8368-667fb9a60eb3
+        - constraint_name: topics_responsible_id_fkey
+          source_column_id: 212fe5fd-50a8-4c78-9f1e-16e28160eb5c
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: action_item_notes_action_item_id_fkey
+          source_column_id: c9ee8c43-f1ec-449f-bc81-9a4c507006c0
+          target_column_id: 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+        - constraint_name: minutes_abandoned_by_fkey
+          source_column_id: 1ae516f5-a448-4f7d-9d3e-654c7d2f5482
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: info_items_created_by_fkey
+          source_column_id: e8134b79-9246-4049-9ba8-8d5c60943a73
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: action_item_labels_label_id_fkey
+          source_column_id: cc8d3932-c34d-4ff3-8626-8bc32c5893e6
+          target_column_id: 3e5469d7-fe76-4695-8c15-6a163a21d66d
+        - constraint_name: action_item_notes_author_id_fkey
+          source_column_id: 7057b0f8-c198-4bf6-b435-6aecbb1f3a20
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: minutes_finalized_by_fkey
+          source_column_id: 2b976af4-bca4-45f1-a17e-1d47f46f6d8d
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: series_participants_series_id_fkey
+          source_column_id: 55c92b6a-dff4-4705-a105-70ea4cad3fe3
+          target_column_id: f371f2b6-c013-4744-b671-1e49e2666171
+        - constraint_name: meeting_series_created_by_fkey
+          source_column_id: fa5c2bcd-efee-4e99-b3db-a43ebf6e469d
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: minutes_previous_minutes_id_fkey
+          source_column_id: c92582bc-66e8-4965-881b-8320ec633e5e
+          target_column_id: da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+        - constraint_name: topics_source_topic_id_fkey
+          source_column_id: ecc49079-b8b8-4cee-bd8d-c4cd4fff22ab
+          target_column_id: 19c1b907-e41e-48fd-8368-667fb9a60eb3
+        - constraint_name: minutes_attendees_minutes_id_fkey
+          source_column_id: 0a046277-06b2-4475-abc9-49e07bfd5761
+          target_column_id: da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+        - constraint_name: action_items_source_action_item_id_fkey
+          source_column_id: 70113d1a-e33b-40b7-aa54-baf82248dba8
+          target_column_id: 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+        - constraint_name: action_items_responsible_id_fkey
+          source_column_id: c36d41ee-ba73-45a9-8238-f3645220c481
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: minutes_attendees_user_id_fkey
+          source_column_id: 37f00f22-1804-454a-a704-04fec72a57c2
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        - constraint_name: action_items_created_by_fkey
+          source_column_id: 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+          target_column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+        joins: []
+      semantic_layer:
+        custom_analyses: []
+        semantic_fks:
+        - column_attribute_id: 53f5092f-261d-4a43-bac9-23114f1a205f
+          column_id: 275dc98c-4472-4e27-bae5-25aa265fe451
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: c70a8212-dfb2-426c-92d3-934a96b03ff5
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: ef933a48-3004-4a8d-b8e7-c29d344c5e41
+          column_id: f5e43958-fa6a-4159-a9c0-07657c0a1667
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: ef933a48-3004-4a8d-b8e7-c29d344c5e41
+          column_id: ecc49079-b8b8-4cee-bd8d-c4cd4fff22ab
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 53f5092f-261d-4a43-bac9-23114f1a205f
+          column_id: 55c92b6a-dff4-4705-a105-70ea4cad3fe3
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: fa5c2bcd-efee-4e99-b3db-a43ebf6e469d
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 69a6af02-964f-460c-8c0e-34a53a5d842b
+          column_id: cc8d3932-c34d-4ff3-8626-8bc32c5893e6
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: ef933a48-3004-4a8d-b8e7-c29d344c5e41
+          column_id: a45b9dd7-43e0-462d-9860-a8f8b63b2da9
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 69a6af02-964f-460c-8c0e-34a53a5d842b
+          column_id: 8b2a946f-4f6a-4942-a15e-2f7bc120134a
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: false
+          vector_distance: null
+        - column_attribute_id: ef933a48-3004-4a8d-b8e7-c29d344c5e41
+          column_id: d759219c-b4a5-43ce-8c28-3775be46a6b0
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 02fd6bf3-7d3d-418d-b1af-b21b322a5ded
+          column_id: 0a046277-06b2-4475-abc9-49e07bfd5761
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: cf5b769f-d987-42d1-826d-14e888bd03ae
+          column_id: c9ee8c43-f1ec-449f-bc81-9a4c507006c0
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 02fd6bf3-7d3d-418d-b1af-b21b322a5ded
+          column_id: c92582bc-66e8-4965-881b-8320ec633e5e
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: 1ae516f5-a448-4f7d-9d3e-654c7d2f5482
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: false
+          vector_distance: null
+        - column_attribute_id: cf5b769f-d987-42d1-826d-14e888bd03ae
+          column_id: 67f4e2ae-d635-469a-ad2e-f97a14c4dce6
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: e8134b79-9246-4049-9ba8-8d5c60943a73
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: 2b976af4-bca4-45f1-a17e-1d47f46f6d8d
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: c36d41ee-ba73-45a9-8238-f3645220c481
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: 212fe5fd-50a8-4c78-9f1e-16e28160eb5c
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: 7057b0f8-c198-4bf6-b435-6aecbb1f3a20
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: cf5b769f-d987-42d1-826d-14e888bd03ae
+          column_id: 70113d1a-e33b-40b7-aa54-baf82248dba8
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 02fd6bf3-7d3d-418d-b1af-b21b322a5ded
+          column_id: df62db55-2e8d-4667-93c0-46dc400e8c50
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        - column_attribute_id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+          column_id: 37f00f22-1804-454a-a704-04fec72a57c2
+          containment: null
+          join_verified: null
+          method: declared
+          rationale: null
+          use_in_join_paths: true
+          vector_distance: null
+        sql_attributes:
+          bridge_table:
+          - description: Represents the many-to-many relationship between action items
+              and labels, linking each action item to all of its associated labels
+              through the bridge table public.action_item_labels.
+            id: b4bd0126-3ac8-4d1c-8b19-f3a49bdef586
+            name: Action Item Labels
+            sql: "SELECT\n    ai.id            AS action_item_id,\n    l.id      \
+              \       AS label_id,\n    ai.*,\n    l.*\nFROM public.action_item_labels\
+              \ ail\nJOIN public.action_items ai\n    ON ai.id = ail.action_item_id\n\
+              JOIN public.labels l\n    ON l.id = ail.label_id"
+            sql_column_is:
+            - 69a1e25c-98c5-455d-b533-d9a0529558cd
+            - f5e43958-fa6a-4159-a9c0-07657c0a1667
+            - 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+            - 6aab9a6f-5ed8-4fcc-9646-4e369912e453
+            - cccbb846-1c09-4ead-92c8-3fb7eed9e3c0
+            - 67f4e2ae-d635-469a-ad2e-f97a14c4dce6
+            - cc8d3932-c34d-4ff3-8626-8bc32c5893e6
+            - 751c102d-9230-4996-ab6a-d5db2c203a8b
+            - 3e5469d7-fe76-4695-8c15-6a163a21d66d
+            - f143b756-2886-4b16-ba55-83ee2f7e5285
+            - 449d1965-4173-47b9-b22c-2e05be59fc22
+            - 65ea3b07-613a-4297-be75-886040e9ae60
+            - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+            - 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+            - b469f174-3d68-405e-ad86-77cb985234bf
+            - c36d41ee-ba73-45a9-8238-f3645220c481
+            - 70113d1a-e33b-40b7-aa54-baf82248dba8
+            - fa1d868d-e010-46b8-be52-559a02f08de4
+            - 10b4b6cc-3e10-4aa5-8f02-3e25a353268c
+            - 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+            - 8c093a44-f6fe-4548-a4bf-b135742c29bc
+            term_id: 3eec9833-3c5d-4f61-900e-f0665c76c6a4
+          - description: Represents the many-to-many relationship between meeting
+              minutes and the users who attended them. Each row in public.minutes_attendees
+              links a specific set of minutes to a participating user, allowing a
+              single meeting's minutes to be associated with multiple attendees and
+              a single user to appear across multiple minutes records.
+            id: 36db5b01-0cb4-480b-9678-5006f34f4b6d
+            name: Minutes Attendees
+            sql: "SELECT\n    public.minutes.*,\n    public.users.*\nFROM public.minutes_attendees\n\
+              JOIN public.minutes\n    ON public.minutes_attendees.minutes_id = public.minutes.id\n\
+              JOIN public.users\n    ON public.minutes_attendees.user_id = public.users.id"
+            sql_column_is:
+            - cb05be51-1dcf-4d92-9d71-3edcf10eaeab
+            - c92582bc-66e8-4965-881b-8320ec633e5e
+            - 854c72a5-46b7-4447-b49f-97983151a8cf
+            - 3e6582a2-0b93-4b39-94d9-d913f0e41924
+            - c7f08030-263d-40b9-ad30-4b35f857be31
+            - da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+            - 50293501-6fc0-4309-9738-15c1897ca7d4
+            - 287f8d8d-e260-4e4a-b77c-d782c2633a53
+            - 6b12a160-bc47-422b-8741-d099bc15959e
+            - e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+            - 5027110d-4d72-469e-98a6-45d7dfec240c
+            - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+            - 1ae516f5-a448-4f7d-9d3e-654c7d2f5482
+            - 76871468-eb9b-4747-9fbd-277bf92d0d41
+            - c049af99-6667-406e-b4e7-368c08c672bb
+            - 8dab0e24-f42c-4b4b-8c19-febb87e609c4
+            - 275dc98c-4472-4e27-bae5-25aa265fe451
+            - 0a046277-06b2-4475-abc9-49e07bfd5761
+            - 6e2b8e36-4ef4-4233-8a32-db228aadae84
+            - 2b976af4-bca4-45f1-a17e-1d47f46f6d8d
+            - e5c4cd7d-3c38-4100-908f-4a237c178d62
+            - b225172a-2562-4810-b3aa-4e294daa5a41
+            - 37f00f22-1804-454a-a704-04fec72a57c2
+            term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          - description: Represents the many-to-many relationship between topics and
+              labels, linking each topic to all of its associated labels (and vice
+              versa) through the public.topic_labels junction table.
+            id: 9cecd4d3-249e-40b1-a2fd-372a6c2a51ab
+            name: Topic Labels
+            sql: "SELECT\n    tl.label_id,\n    tl.topic_id,\n    l.id         AS\
+              \ label__id,\n    t.id         AS topic__id\nFROM public.topic_labels\
+              \ tl\nJOIN public.labels l\n    ON l.id = tl.label_id\nJOIN public.topics\
+              \ t\n    ON t.id = tl.topic_id"
+            sql_column_is:
+            - 19c1b907-e41e-48fd-8368-667fb9a60eb3
+            - d759219c-b4a5-43ce-8c28-3775be46a6b0
+            - 8b2a946f-4f6a-4942-a15e-2f7bc120134a
+            - 3e5469d7-fe76-4695-8c15-6a163a21d66d
+            term_id: 3eec9833-3c5d-4f61-900e-f0665c76c6a4
+          manual:
+          - description: Latest finalized row for every distinct commitment across
+              carry-forward chains. Excludes Draft and Abandoned minutes and excludes
+              superseded Deferred predecessor rows so completion percentages, open
+              counts, and in-absentia lists never double-count or misclassify completed
+              carried-forward work.
+            id: 1fd3447a-6414-4f91-b788-2280164024d7
+            name: Authoritative Current Commitments
+            sql: SELECT ai.* FROM public.action_items ai JOIN public.topics t ON t.id
+              = ai.topic_id JOIN public.minutes m ON m.id = t.minutes_id WHERE m.status
+              = 'Finalized' AND ai.status IN ('Open', 'Done') AND NOT EXISTS (SELECT
+              1 FROM public.action_items child JOIN public.topics ct ON ct.id = child.topic_id
+              JOIN public.minutes cm ON cm.id = ct.minutes_id WHERE cm.status = 'Finalized'
+              AND child.source_action_item_id = ai.id)
+            sql_column_is:
+            - cccbb846-1c09-4ead-92c8-3fb7eed9e3c0
+            - 65ea3b07-613a-4297-be75-886040e9ae60
+            - 449d1965-4173-47b9-b22c-2e05be59fc22
+            - c36d41ee-ba73-45a9-8238-f3645220c481
+            - da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+            - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+            - 70113d1a-e33b-40b7-aa54-baf82248dba8
+            - df62db55-2e8d-4667-93c0-46dc400e8c50
+            - 6b12a160-bc47-422b-8741-d099bc15959e
+            - 69a1e25c-98c5-455d-b533-d9a0529558cd
+            - 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+            - 19c1b907-e41e-48fd-8368-667fb9a60eb3
+            - f5e43958-fa6a-4159-a9c0-07657c0a1667
+            - 7fd7ad13-0bb2-47bb-8ec0-c5974a644d13
+            - 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+            - b469f174-3d68-405e-ad86-77cb985234bf
+            - 6aab9a6f-5ed8-4fcc-9646-4e369912e453
+            term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+          sql: []
+          table:
+          - description: Elapsed calendar days between creation and last modification,
+              approximating the cycle time (throughput time) for an action item. Cycle
+              time is a standard SCOR and Lean/Agile KPI.
+            id: 1d07e992-56e5-4568-96ec-a37e976b2644
+            name: Action Item Cycle Time Days
+            sql: SELECT EXTRACT(EPOCH FROM (public.action_items.updated_at - public.action_items.created_at))
+              / 86400 AS "Action Item Cycle Time Days" FROM public.action_items
+            sql_column_is:
+            - 449d1965-4173-47b9-b22c-2e05be59fc22
+            - 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+            term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+          - description: Number of days remaining until the action item's due date
+              (negative values indicate overdue items). A standard schedule-adherence
+              / lateness measure used in task and project management KPI frameworks.
+            id: 1e283bb3-dbb4-4d95-ada4-9172f362bab3
+            name: Action Item Days to Due Date
+            sql: SELECT public.action_items.due_date - CURRENT_DATE AS "Action Item
+              Days to Due Date" FROM public.action_items
+            sql_column_is:
+            - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+            term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+          - description: Binary flag (1 = completed on or before due date, 0 = not)
+              for items in 'Done' status. On-time delivery rate is a universally recognised
+              project and operations KPI.
+            id: 36f54f89-0580-4892-bc47-cb418689cd4d
+            name: Action Item On-Time Completion
+            sql: SELECT CASE WHEN public.action_items.status = 'Done' AND public.action_items.updated_at::date
+              <= public.action_items.due_date THEN 1 ELSE 0 END AS "Action Item On-Time
+              Completion" FROM public.action_items
+            sql_column_is:
+            - 65ea3b07-613a-4297-be75-886040e9ae60
+            - 449d1965-4173-47b9-b22c-2e05be59fc22
+            - 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+            term_id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+          - description: Number of days elapsed since the Info Item was created, measured
+              from the creation timestamp to today. A standard staleness / recency
+              metric used in content and knowledge management frameworks.
+            id: e6c7582a-97f2-4ba2-8222-68cbc502b8f1
+            name: Info Item Age Days
+            sql: SELECT (CURRENT_DATE - CAST(public.info_items.created_at AS date))
+              AS "Info Item Age Days" FROM public.info_items
+            sql_column_is:
+            - b90531db-2444-4278-bdc3-9745e0dc1ed9
+            term_id: 463882b4-e79b-41d4-a631-2835f86e58db
+          - description: Number of days between when an Info Item was created and
+              when it was pinned for prominence. Reflects the cycle time from item
+              creation to editorial curation, a standard knowledge-management lead-time
+              KPI.
+            id: fb0934d0-81de-448a-8dc8-8e4ab994bb1c
+            name: Info Item Pinning Lag Days
+            sql: SELECT (public.info_items.pinned_date - CAST(public.info_items.created_at
+              AS date)) AS "Info Item Pinning Lag Days" FROM public.info_items
+            sql_column_is:
+            - fceb6823-95fa-4ca6-8dfa-94fa39c09005
+            - b90531db-2444-4278-bdc3-9745e0dc1ed9
+            term_id: 463882b4-e79b-41d4-a631-2835f86e58db
+          - description: Number of days between the creation timestamp and the last-updated
+              timestamp of an Info Item. Represents the active maintenance cycle time
+              — a standard lifecycle duration KPI in content and document management
+              ontologies.
+            id: 0db83ff1-7a90-4995-9961-59bb969e1416
+            name: Info Item Update Lag Days
+            sql: SELECT EXTRACT(EPOCH FROM (public.info_items.updated_at - public.info_items.created_at))
+              / 86400 AS "Info Item Update Lag Days" FROM public.info_items
+            sql_column_is:
+            - b90531db-2444-4278-bdc3-9745e0dc1ed9
+            - 052508b0-26b5-4a25-b43a-911af4ae693a
+            term_id: 463882b4-e79b-41d4-a631-2835f86e58db
+          - description: The elapsed time in hours between the scheduled meeting and
+              when the minutes were marked as abandoned. Useful for tracking how quickly
+              unviable minutes are formally closed out.
+            id: 71caffc9-9c2f-49ec-a592-2c08a8979d17
+            name: Meeting Minutes Abandonment Lag Hours
+            sql: SELECT EXTRACT(EPOCH FROM (public.minutes.abandoned_at - public.minutes.scheduled_for))
+              / 3600.0 AS "Meeting Minutes Abandonment Lag Hours" FROM public.minutes
+              WHERE public.minutes.status = 'Abandoned'
+            sql_column_is:
+            - e5c4cd7d-3c38-4100-908f-4a237c178d62
+            - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+            - 6b12a160-bc47-422b-8741-d099bc15959e
+            term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          - description: The elapsed time in hours between when a minutes record was
+              created and when it was finalized. Measures the end-to-end authoring
+              and approval cycle, a standard process cycle-time KPI.
+            id: 8b861d1a-762c-4630-a868-78f94bdc0a2b
+            name: Meeting Minutes Finalization Cycle Time Hours
+            sql: SELECT EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.created_at))
+              / 3600.0 AS "Meeting Minutes Finalization Cycle Time Hours" FROM public.minutes
+            sql_column_is:
+            - c7f08030-263d-40b9-ad30-4b35f857be31
+            - 6e2b8e36-4ef4-4233-8a32-db228aadae84
+            term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          - description: The revision version number for minutes that have reached
+              Finalized status. Indicates document maturity and rework effort — higher
+              versions signal more iterative review cycles, a standard document quality
+              metric.
+            id: d15b2cbe-e7be-4b50-a32a-9a0ae51bac15
+            name: Meeting Minutes Finalized Revision Version
+            sql: SELECT public.minutes.version * 1.0 AS "Meeting Minutes Finalized
+              Revision Version" FROM public.minutes WHERE public.minutes.status =
+              'Finalized'
+            sql_column_is:
+            - 5027110d-4d72-469e-98a6-45d7dfec240c
+            - 6b12a160-bc47-422b-8741-d099bc15959e
+            term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          - description: The elapsed time in hours between the scheduled meeting start
+              and the finalization of its minutes. A key governance and compliance
+              KPI tracking how promptly meeting outcomes are formally recorded.
+            id: 7ac50e38-c462-407e-a36c-789517e08660
+            name: Meeting Minutes Post-Meeting Finalization Lag Hours
+            sql: SELECT EXTRACT(EPOCH FROM (public.minutes.finalized_at - public.minutes.scheduled_for))
+              / 3600.0 AS "Meeting Minutes Post-Meeting Finalization Lag Hours" FROM
+              public.minutes
+            sql_column_is:
+            - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+            - 6e2b8e36-4ef4-4233-8a32-db228aadae84
+            term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          - description: The number of days between the creation of the minutes record
+              and the scheduled meeting time. Reflects how far ahead minutes are drafted,
+              a standard lead-time KPI used in meeting governance frameworks.
+            id: ee149044-620d-4948-86aa-0c8e71c03677
+            name: Meeting Minutes Preparation Lead Time Days
+            sql: SELECT EXTRACT(EPOCH FROM (public.minutes.scheduled_for - public.minutes.created_at))
+              / 86400.0 AS "Meeting Minutes Preparation Lead Time Days" FROM public.minutes
+            sql_column_is:
+            - cacf3003-01c8-4d41-be65-e4ea7a426b4b
+            - c7f08030-263d-40b9-ad30-4b35f857be31
+            term_id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          - description: Number of calendar days elapsed between a topic's creation
+              and its last update — a cycle-time indicator showing how long a topic
+              has been in play within the meeting cadence.
+            id: 181401ef-6a0a-4906-ae30-a502e0b279c3
+            name: Topic Age Days
+            sql: SELECT EXTRACT(EPOCH FROM (public.topics.updated_at - public.topics.created_at))
+              / 86400 AS "Topic Age Days" FROM public.topics
+            sql_column_is:
+            - 3b9f0701-1ec9-4186-9dbb-cec7b964611c
+            - ed832596-8576-4740-a602-b803a2106fb9
+            term_id: d54b0e86-813c-499f-be1a-32b4ca6da155
+          - description: Row-level flag (1/0) identifying topics that are ad-hoc in
+              nature AND still unresolved — a triage metric highlighting unplanned
+              work that remains outstanding, relevant to backlog and scope-creep monitoring.
+            id: 7b0050ce-03e1-4299-b722-3fdc103a73a2
+            name: Topic Open Adhoc Indicator
+            sql: SELECT CASE WHEN public.topics.type = 'Adhoc' AND public.topics.is_open
+              = TRUE THEN 1 ELSE 0 END AS "Topic Open Adhoc Indicator" FROM public.topics
+            sql_column_is:
+            - 93e8fa16-dd8b-4391-a499-c82481429677
+            - a087e668-8d46-4346-ab1a-8b303dd75680
+            term_id: d54b0e86-813c-499f-be1a-32b4ca6da155
+          - description: Row-level flag (1/0) identifying topics that were skipped
+              during a meeting yet remain open — an anomaly/quality metric surfacing
+              unresolved items that were bypassed, useful for meeting effectiveness
+              analysis.
+            id: dbb977e6-4596-40c3-8afd-07992ee23fab
+            name: Topic Skipped Open Indicator
+            sql: SELECT CASE WHEN public.topics.is_skipped = TRUE AND public.topics.is_open
+              = TRUE THEN 1 ELSE 0 END AS "Topic Skipped Open Indicator" FROM public.topics
+            sql_column_is:
+            - bcf074ca-1793-4d6b-8a4d-32a810f9f78e
+            - a087e668-8d46-4346-ab1a-8b303dd75680
+            term_id: d54b0e86-813c-499f-be1a-32b4ca6da155
+          - description: The number of days elapsed since the user account was created,
+              indicating account tenure or longevity.
+            id: 535ea696-6df8-4531-a1a7-89faba19149d
+            name: User Account Age Days
+            sql: SELECT (CURRENT_TIMESTAMP - public.users.created_at) / INTERVAL '1
+              day' AS "User Account Age Days" FROM public.users
+            sql_column_is:
+            - e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+            term_id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+          - description: The number of days elapsed since the user record was last
+              modified, useful for identifying stale or inactive accounts.
+            id: 4804b2ec-630d-4821-9605-edc5fabb61c3
+            name: User Days Since Last Update
+            sql: SELECT (CURRENT_TIMESTAMP - public.users.updated_at) / INTERVAL '1
+              day' AS "User Days Since Last Update" FROM public.users
+            sql_column_is:
+            - c049af99-6667-406e-b4e7-368c08c672bb
+            term_id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+          - description: The number of days between the initial account creation and
+              the most recent modification, indicating how quickly or frequently a
+              user profile is maintained after onboarding.
+            id: 1bafec5b-4c24-4dca-a6ad-1210431f0c34
+            name: User Record Update Lag Days
+            sql: SELECT (public.users.updated_at - public.users.created_at) / INTERVAL
+              '1 day' AS "User Record Update Lag Days" FROM public.users
+            sql_column_is:
+            - c049af99-6667-406e-b4e7-368c08c672bb
+            - e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+            term_id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+        terms:
+        - columns_attributes:
+          - column_id: 8ca73252-b9ed-4b08-b0ba-8bd499b6d2c9
+            description: Date and time (with time zone) when the action item record
+              was originally created.
+            id: 1a945015-e769-49a1-b6f3-74e1b7535f53
+            name: Created At
+          - column_id: 6aab9a6f-5ed8-4fcc-9646-4e369912e453
+            description: Brief label summarising the work required for the action
+              item, often incorporating a project or change order reference code.
+            id: 1ee24b91-0a5c-4409-b6ee-3c1b36c8cecc
+            name: Title
+          - column_id: 69a1e25c-98c5-455d-b533-d9a0529558cd
+            description: True when the commitment carries forward automatically to
+              the next meeting if still open at finalization (not a calendar schedule).
+            id: 6205764d-a97f-46c6-81dd-51712113e919
+            name: Is Recurring
+          - column_id: b469f174-3d68-405e-ad86-77cb985234bf
+            description: Integer urgency scale from 1 to 5 where 1 = Critical (highest
+              urgency), 2 = High, 3 = Medium (default), 4 = Low, and 5 = Minimal (lowest
+              urgency).
+            id: 7cb55d59-1ccd-4134-816f-d50fc95b8791
+            name: Priority
+          - column_id: 03657239-bfd3-4c3f-b2b1-61bc71c7c7b2
+            description: Target completion date for the action item, stored in YYYY-MM-DD
+              format.
+            id: 846355fd-e81c-4549-b2d2-2e3e64d0c6b7
+            name: Due Date
+          - column_id: cccbb846-1c09-4ead-92c8-3fb7eed9e3c0
+            description: 'True when the responsible user did not attend the meeting.
+              IMPORTANT: Draft minutes start with zero attendees recorded, so unfinalized
+              Draft action items temporarily default to assigned_in_absentia = true.
+              Always filter to minutes.status = ''Finalized'' when reporting confirmed
+              absent assignments or current open commitments.'
+            id: b8b7783d-6421-4256-9d7a-6b19a66e6927
+            name: Assigned In Absentia
+          - column_id: 449d1965-4173-47b9-b22c-2e05be59fc22
+            description: Date and time (with time zone) of the most recent modification
+              made to the action item record.
+            id: be18b122-3fd7-4ace-b4f7-042d9259bd19
+            name: Updated At
+          - column_id: 924f736b-c874-47fb-8b7c-0868b5c0d2d5
+            description: Unique UUID that identifies each action item and is referenced
+              by its associated labels, notes, and any child action items derived
+              from it.
+            id: cf5b769f-d987-42d1-826d-14e888bd03ae
+            name: Action Item ID
+          - column_id: 65ea3b07-613a-4297-be75-886040e9ae60
+            description: 'Lifecycle state: ''Open'', ''Done'', ''Deferred'', or ''Abandoned''.
+              CRITICAL CARRY-FORWARD RULE: When an open commitment is carried forward
+              to a subsequent meeting via source_action_item_id, the earlier row''s
+              status becomes ''Deferred'' (superseded historical snapshot) and the
+              new child row carries the active state (''Open'' or ''Done''). To measure
+              distinct commitments or completion percentage without double-counting,
+              NEVER filter by source_action_item_id IS NULL (that picks obsolete ''Deferred''
+              root rows). Instead select the LATEST finalized row in each chain —
+              finalized rows that are not referenced as source_action_item_id by any
+              other finalized action item (equivalently finalized rows with status
+              IN (''Open'', ''Done'')).'
+            id: f778c1e9-f11f-4b79-8b80-e7e20cc29fd1
+            name: Status
+          description: A discrete commitment assigned to a single owner within a meeting
+            topic. When carried forward to a later meeting via source_action_item_id,
+            the prior row transitions to Deferred (superseded) and the latest finalized
+            row in the chain holds the authoritative current state (Open or Done).
+            Always filter to minutes.status = 'Finalized' unless drafts or abandoned
+            meetings are explicitly requested.
+          generation_note: null
+          generation_status: generated
+          id: baf3e355-dd4c-4a68-ba81-7d0fba90c47f
+          name: Action Item
+          represents:
+          - 992da312-93ab-49cb-95c2-e8152ae5c34b
+        - columns_attributes:
+          - column_id: fb7a7b54-130e-4765-a0f1-dc1162c0aecd
+            description: 'Meeting phase during which the note was created: ''Meeting''
+              if captured during the meeting, or ''PostMeeting'' if added after it
+              concluded.'
+            id: 37b770a4-1252-434f-8fbb-88c65137fab9
+            name: Meeting Phase
+          - column_id: dbd4dea9-7a57-483f-9985-41e3f9e46eca
+            description: Unique identifier for each action item note record.
+            id: 92fd7798-d856-4fb0-acd2-98256aaa1025
+            name: Action Item Note ID
+          - column_id: 7d98ff30-b8a1-4834-91e4-37609f53b737
+            description: Written content of the note, such as a transcript excerpt,
+              status update, or blocker description associated with the action item.
+            id: a36549b8-c890-4c67-83a4-32449f43a305
+            name: Note Text
+          - column_id: 41c13754-bb27-4d71-9f00-a9b50ae69aab
+            description: Timestamp with time zone recording the exact date and time
+              the action item note was created.
+            id: bf33c364-c243-419e-b906-eb35cd1fd146
+            name: Created At
+          description: A note associated with an action item, capturing written content
+            such as transcript excerpts, status updates, or blocker descriptions,
+            along with metadata about when and during which meeting phase the note
+            was created.
+          generation_note: null
+          generation_status: generated
+          id: 1196f98e-5889-4f87-8bf9-7a143292d910
+          name: Action Item Note
+          represents:
+          - fb3c6d8b-5b8e-4dde-861f-f4f56afcf892
+        - columns_attributes:
+          - column_id: 052508b0-26b5-4a25-b43a-911af4ae693a
+            description: Timezone-aware timestamp recording when the information item
+              was most recently modified.
+            id: 431284fe-4039-428b-9934-e083fca4ba01
+            name: Updated At
+          - column_id: 67f5a798-3456-42cf-915c-630876197a1c
+            description: Uniquely identifies each information item using a UUID.
+            id: 574365a4-df8a-4072-ab2e-be3c00e12239
+            name: Info Item ID
+          - column_id: 032791a5-66c2-4942-b5a3-a04be63e37a3
+            description: Stores the full written content of the information item,
+              such as a note, decision, or observation.
+            id: 9381b80b-722d-4ad5-bc6a-1c70c61e850b
+            name: Info Item Text
+          - column_id: b90531db-2444-4278-bdc3-9745e0dc1ed9
+            description: Timezone-aware timestamp recording when the information item
+              was first created.
+            id: e4c4cb03-c1e5-4859-92e0-80e098cfa710
+            name: Created At
+          - column_id: fceb6823-95fa-4ca6-8dfa-94fa39c09005
+            description: The date (YYYY-MM-DD) on which the information item was pinned
+              to mark it as prominent or for quick reference.
+            id: ef4a9cfb-47d5-420c-995c-04e61ceb5b51
+            name: Pinned Date
+          description: Represents a discrete piece of information such as a note,
+            decision, or observation, along with its lifecycle and prominence metadata.
+          generation_note: null
+          generation_status: generated
+          id: 463882b4-e79b-41d4-a631-2835f86e58db
+          name: Info Item
+          represents:
+          - 9726c837-b89a-4a8d-879a-0d5cc0f4c2ae
+        - columns_attributes:
+          - column_id: 10b4b6cc-3e10-4aa5-8f02-3e25a353268c
+            description: 'Hex color code (e.g., #3b82f6) used to visually distinguish
+              the label in the interface.'
+            id: 11d41138-ec1d-46cd-9375-a21e68774531
+            name: Color
+          - column_id: 751c102d-9230-4996-ab6a-d5db2c203a8b
+            description: Grouping category the label belongs to, such as 'Action'
+              or 'Status', used to organize labels by type.
+            id: 1306c0e8-225b-4d65-8dbc-0aae5cedf001
+            name: Category
+          - column_id: fa1d868d-e010-46b8-be52-559a02f08de4
+            description: Timestamp with time zone recording when the label was created
+              in the system.
+            id: 21bac3cc-e299-40c5-ad22-656eb20294f0
+            name: Created At
+          - column_id: 3e5469d7-fe76-4695-8c15-6a163a21d66d
+            description: Unique UUID identifying a label record, referenced by action
+              items and topics that use this label.
+            id: 69a6af02-964f-460c-8c0e-34a53a5d842b
+            name: Label ID
+          - column_id: f143b756-2886-4b16-ba55-83ee2f7e5285
+            description: Display name of the label shown to users in the interface,
+              such as 'Decision' or 'Status:GREEN'.
+            id: 816c7665-634c-43b5-ba42-094a938c272a
+            name: Label Name
+          - column_id: 8c093a44-f6fe-4548-a4bf-b135742c29bc
+            description: Flags whether the label is a built-in system-defined label
+              rather than one created by a user.
+            id: 97a8d8be-baa3-4480-9228-546144485b3b
+            name: Is System Label
+          description: Represents a label that can be applied to categorize or tag
+            items in the system, including both built-in system labels and user-created
+            labels.
+          generation_note: null
+          generation_status: generated
+          id: 3eec9833-3c5d-4f61-900e-f0665c76c6a4
+          name: Label
+          represents:
+          - cce519b7-a4fc-405d-97ae-87b3682bee65
+        - columns_attributes:
+          - column_id: da646c0d-91c4-4c65-bb4b-93a6e8e3d66d
+            description: Uniquely identifies each meeting minutes record, referenced
+              by attendees, topics, and any subsequent minutes revision.
+            id: 02fd6bf3-7d3d-418d-b1af-b21b322a5ded
+            name: Minutes ID
+          - column_id: 3e6582a2-0b93-4b39-94d9-d913f0e41924
+            description: The date and time (with timezone) at which the minutes record
+              was most recently modified.
+            id: 0d3e645c-d801-4bad-a777-7b497fb9f840
+            name: Updated At
+          - column_id: 76871468-eb9b-4747-9fbd-277bf92d0d41
+            description: A free-text explanation documenting why the minutes were
+              abandoned and how any outstanding agenda items were handled.
+            id: 10215ca3-d8ec-4fe3-bf57-8bf2b2a678d8
+            name: Abandonment Note
+          - column_id: 6b12a160-bc47-422b-8741-d099bc15959e
+            description: 'Lifecycle state: ''Finalized'' (authoritative record — default
+              filter for reporting and open commitments), ''Draft'' (unfinalized upcoming
+              agenda), or ''Abandoned'' (cancelled meeting).'
+            id: 37803b56-0cac-4620-89ab-3cbdd84dd0ad
+            name: Status
+          - column_id: 6e2b8e36-4ef4-4233-8a32-db228aadae84
+            description: The date and time (with timezone) at which the minutes were
+              officially finalized and closed for further editing.
+            id: 51e428c7-5989-4fe7-862b-c01ec54b899b
+            name: Finalized At
+          - column_id: cb05be51-1dcf-4d92-9d71-3edcf10eaeab
+            description: A free-text remark that applies to the meeting as a whole
+              rather than to any specific agenda item or topic.
+            id: 538af5ff-c5b6-44ec-8b8d-debc32860701
+            name: Global Note
+          - column_id: c7f08030-263d-40b9-ad30-4b35f857be31
+            description: The date and time (with timezone) at which the minutes record
+              was first created in the system.
+            id: 597eb37d-7f9a-4d6d-b99d-9e9e3dc67f36
+            name: Created At
+          - column_id: cacf3003-01c8-4d41-be65-e4ea7a426b4b
+            description: The date and time (with timezone) at which the meeting covered
+              by these minutes was originally scheduled to take place.
+            id: 67b8c55c-0366-49c5-8d04-779be6d3bab9
+            name: Scheduled For
+          - column_id: e5c4cd7d-3c38-4100-908f-4a237c178d62
+            description: The date and time (with timezone) at which the minutes were
+              marked as abandoned and no longer actively maintained.
+            id: 92656852-5c5b-461b-a7d6-ae6b79af3dfd
+            name: Abandoned At
+          - column_id: 50293501-6fc0-4309-9738-15c1897ca7d4
+            description: Indicates whether the meeting-level global note is pinned
+              for prominent display to all viewers of the minutes.
+            id: 93a58368-42c7-42c2-92eb-4d9ef9a9df88
+            name: Global Note Pinned
+          - column_id: 5027110d-4d72-469e-98a6-45d7dfec240c
+            description: The sequential revision number of the minutes document, incrementing
+              with each new draft or update.
+            id: c0e7590d-af5b-4ec3-aaaa-fcb72ed176a0
+            name: Version
+          description: A single meeting instance within a Meeting Series linked chronologically
+            via previous_minutes_id. Only status = 'Finalized' is the authoritative
+            historical record. 'Draft' is an unfinalized upcoming agenda (exclude
+            from historical counts, open commitment totals, and confirmed absent assignments
+            unless drafts are explicitly asked for). 'Abandoned' records a cancelled
+            or discarded meeting whose items are terminal 'Abandoned'.
+          generation_note: null
+          generation_status: generated
+          id: 414893f9-98db-4e63-867a-609d7b1eccdb
+          name: Meeting Minutes
+          represents:
+          - 3f284414-bfb7-4f1d-940f-428f5d1aed5b
+        - columns_attributes:
+          - column_id: db093838-b596-43c9-a6de-147e6c8e746f
+            description: Date and time (with time zone) when the meeting series record
+              was first created.
+            id: 007911f3-3db5-4c21-a6cb-996854494dfa
+            name: Created At
+          - column_id: f371f2b6-c013-4744-b671-1e49e2666171
+            description: Uniquely identifies a meeting series record, referenced by
+              meeting minutes and participant assignments.
+            id: 53f5092f-261d-4a43-bac9-23114f1a205f
+            name: Meeting Series ID
+          - column_id: 8e981033-8a61-4de5-9804-49631e3225b4
+            description: Identifier referencing this meeting series in an external
+              calendar system such as Outlook.
+            id: 853fab8b-83db-4509-9fc1-8aaf3aaa1c95
+            name: External Calendar ID
+          - column_id: cfe761b9-b074-4b28-ad24-0a1d14e62ca6
+            description: Current lifecycle stage of the meeting series, indicating
+              whether it is active or otherwise.
+            id: a0cd4688-fb06-4634-b241-ea526e944c03
+            name: Status
+          - column_id: 38759d46-b630-4f90-915c-d1e45e8ddefb
+            description: Date and time (with time zone) when the meeting series record
+              was last modified.
+            id: aa347e26-17f8-436e-9cdb-06e3cd16cd6b
+            name: Updated At
+          - column_id: 4a43926b-94c5-4aa6-935e-941fdfea8157
+            description: Name of the project with which the meeting series is associated.
+            id: b59c6099-a83f-41aa-a01a-cf408b886945
+            name: project
+          - column_id: 1c24cc89-d22b-4eac-bd78-48564c69b8cd
+            description: Human-readable label for the meeting series, typically reflecting
+              the associated team or project and its recurrence cadence.
+            id: cb85e56c-4868-47eb-bb26-a95483791d28
+            name: Meeting Series Name
+          description: Represents a recurring series of meetings, capturing its identity,
+            lifecycle status, external calendar reference, and audit timestamps.
+          generation_note: null
+          generation_status: generated
+          id: e7ca3ec3-3452-4901-96db-fd65fc1bed27
+          name: Meeting Series
+          represents:
+          - 268d1c34-714e-438d-9c7b-6bcc590f665e
+        - columns_attributes:
+          - column_id: 593a11e2-ca8d-4a6e-9677-d02695a9a8b9
+            description: Uniquely identifies each series participant record as a UUID.
+            id: 69bee821-a471-4350-89db-c9a68280fbf4
+            name: Series Participant ID
+          - column_id: e6da549a-cd4c-4e4f-838a-15c57e33e64b
+            description: Describes the participant's function within the meeting series,
+              such as Invited, Moderator, or Informed.
+            id: 99a3767b-7028-4f01-bbda-2b2f300031d3
+            name: Participant Role
+          - column_id: 2740b6d5-d213-4ebf-9dc0-682f561a0729
+            description: Records the date and time, including time zone, when the
+              participant was added to the meeting series.
+            id: fcf3bb0d-aa72-475e-b229-725f5b0809e8
+            name: Added At
+          description: Represents an individual participant assigned to a meeting
+            series, capturing their role and when they were added.
+          generation_note: null
+          generation_status: generated
+          id: 0e9df043-171d-403c-81bf-879dd58e7c9f
+          name: Series Participant
+          represents:
+          - 75d0d79d-0a86-468a-9a38-fc12347b42f1
+        - columns_attributes:
+          - column_id: 7bb0c682-a26c-4bc0-a44c-bc7fa89491bf
+            description: Numeric value that determines the sequential display order
+              of topics within a meeting minutes record.
+            id: 0ca449c3-d136-4b53-be9f-7ab2635d2ac0
+            name: Sort Order
+          - column_id: 93e8fa16-dd8b-4391-a499-c82481429677
+            description: Classifies the topic as a regularly scheduled agenda item
+              ('Recurring') or an unplanned one ('Adhoc').
+            id: 4cdbeb84-1220-4c69-92b7-35d4ca2a8bb5
+            name: Topic Type
+          - column_id: bcf074ca-1793-4d6b-8a4d-32a810f9f78e
+            description: True means the topic appeared on the meeting agenda (carried
+              forward) but was bypassed without discussion; False means it was actively
+              discussed.
+            id: 595827ae-a7ae-47fd-8676-bf26f848fe42
+            name: Is Skipped
+          - column_id: 3b9f0701-1ec9-4186-9dbb-cec7b964611c
+            description: Timezone-aware timestamp recording when the topic record
+              was most recently modified.
+            id: 7a9b4f1e-10f1-47a1-8362-3b7380daa5a7
+            name: Updated At
+          - column_id: ed832596-8576-4740-a602-b803a2106fb9
+            description: Timezone-aware timestamp recording when the topic record
+              was first created.
+            id: 862d1889-dfef-4a48-bf89-342add7f23eb
+            name: Created At
+          - column_id: a087e668-8d46-4346-ab1a-8b303dd75680
+            description: Flags whether the topic is still open (true) or has been
+              closed and resolved (false).
+            id: e05b80cd-599d-4d96-a00d-4abfd8d49950
+            name: Is Open
+          - column_id: c3a6ae9f-edb5-4689-bad2-7f0a55fd6662
+            description: 'Agenda heading for the topic. Note: recurring topics carried
+              forward via source_topic_id may be renamed so an external ticket code
+              (e.g., JIRA key) disappears from topics.title while remaining on child
+              action_items.title, info_items.text, or ancestor topics. Search across
+              topic title, child action items/info items, and source_topic_id lineage
+              when counting agenda appearances.'
+            id: eae8278e-031e-4803-8eb3-8ff76899d867
+            name: Title
+          - column_id: 19c1b907-e41e-48fd-8368-667fb9a60eb3
+            description: Unique UUID identifying a topic record, referenced by action
+              items, info items, topic labels, and child topics.
+            id: ef933a48-3004-4a8d-b8e7-c29d344c5e41
+            name: Topic ID
+          description: An agenda item within a Meeting Minutes record. Recurring topics
+            carry forward to subsequent meetings via source_topic_id and may be renamed
+            across meetings (sometimes dropping an external ticket/JIRA key from the
+            topic title even though child action_items, info_items, or ancestor topics
+            in the source_topic_id chain still carry that key). When counting finalized
+            agenda appearances of an external ticket or reference code, filter to
+            minutes.status = 'Finalized' and match distinct finalized topics whose
+            title, child action_items.title, child info_items.text, or source_topic_id
+            lineage references the identifier.
+          generation_note: null
+          generation_status: generated
+          id: d54b0e86-813c-499f-be1a-32b4ca6da155
+          name: Topic
+          represents:
+          - 686d5d4b-5dcb-4044-a939-661eaa7f6594
+        - columns_attributes:
+          - column_id: 8dab0e24-f42c-4b4b-8c19-febb87e609c4
+            description: The user's full name as it appears across the application
+              interface, such as in meeting or action item displays.
+            id: 1b8b027f-9d3e-421b-ae82-90da68cf1bbe
+            name: Display Name
+          - column_id: 287f8d8d-e260-4e4a-b77c-d782c2633a53
+            description: An identifier that links this user account to the corresponding
+              record in an external integrated system.
+            id: 221c499a-3b99-4d8d-bc88-f6356fe7181a
+            name: External ID
+          - column_id: e4859a72-c2ab-4267-8ea9-0df6c45e3fb9
+            description: Timezone-aware timestamp recording when the user account
+              was first created in the system.
+            id: 855d68d4-d501-4599-a348-f33c47849628
+            name: Created At
+          - column_id: 854c72a5-46b7-4447-b49f-97983151a8cf
+            description: Unique UUID that identifies a user account and is referenced
+              by action items, notes, meeting series, and other related records.
+            id: 923e0671-f41c-4d58-8f77-2a2ca63d9d29
+            name: User ID
+          - column_id: c049af99-6667-406e-b4e7-368c08c672bb
+            description: Timezone-aware timestamp recording when the user account
+              was most recently modified.
+            id: c9397812-ac3e-4539-910f-ab63ab4fc8fc
+            name: Updated At
+          - column_id: b225172a-2562-4810-b3aa-4e294daa5a41
+            description: The user's email address, serving as their login credential
+              and primary contact channel for communications.
+            id: dc6862a4-d7e4-4bcd-83a9-5e7ef942a547
+            name: Email Address
+          description: Represents an individual user account within the system, including
+            their identity, contact details, external system linkage, and record lifecycle
+            metadata.
+          generation_note: null
+          generation_status: generated
+          id: 46a3a5f9-e316-47e8-a2cc-5d373b8eec24
+          name: User
+          represents:
+          - af10ad06-5480-4a29-bb6a-55a4c7b78bc7
+      zones: []
+relationships:
+- name: series_participant_user_id_to_user
+  from: series_participant
+  to: user
+  from_columns:
+  - user_id
+  to_columns:
+  - user_id
+- name: topic_minutes_id_to_meeting_minutes
+  from: topic
+  to: meeting_minutes
+  from_columns:
+  - minutes_id
+  to_columns:
+  - minutes_id
+- name: meeting_minutes_series_id_to_meeting_series
+  from: meeting_minutes
+  to: meeting_series
+  from_columns:
+  - series_id
+  to_columns:
+  - meeting_series_id
+- name: action_item_topic_id_to_topic
+  from: action_item
+  to: topic
+  from_columns:
+  - topic_id
+  to_columns:
+  - topic_id
+- name: info_item_topic_id_to_topic
+  from: info_item
+  to: topic
+  from_columns:
+  - topic_id
+  to_columns:
+  - topic_id
+- name: topic_responsible_id_to_user
+  from: topic
+  to: user
+  from_columns:
+  - responsible_id
+  to_columns:
+  - user_id
+- name: action_item_note_action_item_id_to_action_item
+  from: action_item_note
+  to: action_item
+  from_columns:
+  - action_item_id
+  to_columns:
+  - action_item_id
+- name: meeting_minutes_abandoned_by_to_user
+  from: meeting_minutes
+  to: user
+  from_columns:
+  - abandoned_by
+  to_columns:
+  - user_id
+- name: meeting_minutes_finalized_by_to_user
+  from: meeting_minutes
+  to: user
+  from_columns:
+  - finalized_by
+  to_columns:
+  - user_id
+- name: info_item_created_by_to_user
+  from: info_item
+  to: user
+  from_columns:
+  - created_by
+  to_columns:
+  - user_id
+- name: action_item_note_author_id_to_user
+  from: action_item_note
+  to: user
+  from_columns:
+  - author_id
+  to_columns:
+  - user_id
+- name: series_participant_series_id_to_meeting_series
+  from: series_participant
+  to: meeting_series
+  from_columns:
+  - series_id
+  to_columns:
+  - meeting_series_id
+- name: meeting_series_created_by_to_user
+  from: meeting_series
+  to: user
+  from_columns:
+  - created_by
+  to_columns:
+  - user_id
+- name: meeting_minutes_previous_minutes_id_to_meeting_minutes
+  from: meeting_minutes
+  to: meeting_minutes
+  from_columns:
+  - previous_minutes_id
+  to_columns:
+  - minutes_id
+- name: topic_source_topic_id_to_topic
+  from: topic
+  to: topic
+  from_columns:
+  - source_topic_id
+  to_columns:
+  - topic_id
+- name: action_item_source_action_item_id_to_action_item
+  from: action_item
+  to: action_item
+  from_columns:
+  - source_action_item_id
+  to_columns:
+  - action_item_id
+- name: action_item_responsible_id_to_user
+  from: action_item
+  to: user
+  from_columns:
+  - responsible_id
+  to_columns:
+  - user_id
+- name: action_item_created_by_to_user
+  from: action_item
+  to: user
+  from_columns:
+  - created_by
+  to_columns:
+  - user_id
