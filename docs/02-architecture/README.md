@@ -14,3 +14,4 @@ Architecture Decision Records (ADRs) capturing key design choices and amendments
 | [ADR-008](ADR-008-channels-vs-keeper-review-boundary.md) | Channels vs. Keeper Review Boundary (No Write Before Confirmation) | Accepted |
 | [ADR-009](ADR-009-post-finalization-task-completion.md) | Post-Finalization Task Completion (`Open → Done` Between Meetings) | Accepted |
 | [ADR-010](ADR-010-attendance-finalization-gate-and-in-absentia-sync.md) | Attendance Finalization Gate and Bidirectional `assignedInAbsentia` Sync | Accepted |
+| [ADR-011](ADR-011-enterprise-consumption-and-semantic-ontology.md) | Enterprise Consumption Plane, Semantic Ontology Layer, and External References | Proposed |

@@ -263,4 +263,24 @@ A 7-persona Appwalk QA run surfaced subtle real-world bugs (UTC/local date drift
 
 ---
 
+## [2027-01-01] — Enterprise Consumption Architecture & Auto-Ontology Spike (`ADR-011`)
+
+### What happened
+- **Architecture Decision Record (`docs/02-architecture/`):**
+  - Added [ADR-011: Enterprise Consumption Plane, Semantic Ontology Layer, and External References](docs/02-architecture/ADR-011-enterprise-consumption-and-semantic-ontology.md) (`Status: Proposed`) and updated [docs/02-architecture/README.md](docs/02-architecture/README.md).
+  - Defined Docket's two-contract enterprise model: keeping [docket-openapi.yaml](docs/01-spec/docket-openapi.yaml) as the authoritative transactional plane (ADR-002/003/008) while introducing a read-only semantic ontology + MCP plane so downstream smart services (Copilot, change-management agents, PM status agents, QA validators) can compose dynamic queries without brittle per-use-case SQL views.
+- **Live Spike Validation (external sandbox against unmodified `docket-portable` PostgreSQL schema):**
+  - Ran NVIDIA Auto-Ontology with Anthropic `claude-sonnet-4-6` and local CPU ONNX embeddings (`BAAI/bge-small-en-v1.5`, 384-dim) across 4 enterprise scenarios (`Q1` QA JIRA agenda frequency, `Q2` Change Order `CHG-0412` justification, `Q3` project completion without carry-forward double-counting, `Q4` in-meeting Copilot critical + absent-assigned lookup) for \$2.52 total Anthropic spend (\$0 embeddings).
+  - **Before vs. After Certification (zero DB views, zero schema changes):** Certifying Docket's general domain rules and one reusable ontology SQL attribute (`Authoritative Current Commitments`) fixed `Q3` (`33.3%` → exact `55.6%`) and `Q4` (eliminated unfinalized `Draft` double-count and false absent flag).
+  - **Controlled A/B Test for Vendor-Agnostic `ExternalReference`:** Adding one shared `external_references(system, external_key, ...)` registry + typed junction tables (`topic_external_references`, `action_item_external_references`) and updating the ontology flipped `Q1` from `3` → exact `4` (`3` actively discussed, `1` skipped — including a renamed recurring topic) with zero per-vendor schema types.
+
+### Why
+Solving *"how does Docket serve the enterprise?"* before starting v2 schema changes gave empirical evidence for both the semantic ontology direction (replacing brittle SQL views and offshore-DBA bottlenecks) and the exact v2 schema requirements (`ExternalReference` + caller-scoped visibility/RLS).
+
+### What comes next
+- Package the clean v1 12-table certified Apache Ossie ontology (`docs/01-spec/docket-ontology.v1.ossie.yaml`) as a separable v1 deliverable alongside `docket-openapi.yaml`.
+- Publish Blog Post 9 covering the enterprise consumption problem, the Auto-Ontology spike, and the `ExternalReference` A/B proof.
+- Open a formal v2 Intent (`INT-005`) when ready to add `ExternalReference`, resolve ADR-005 engagement topology, and add caller-scoped analytical visibility across both stacks.
+
+
 
