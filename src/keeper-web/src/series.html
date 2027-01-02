@@ -21,17 +21,17 @@
       --text-secondary: #b0b7c3;
       --text-muted:     #8f97a4;
 
-      --overdue:      #e05252;
+      --overdue:      #f46b6b;
       --overdue-bg:   #1f1214;
-      --due-soon:     #e09052;
+      --due-soon:     #ea9c5e;
       --due-soon-bg:  #1a1510;
-      --on-track:     #52a882;
+      --on-track:     #5eb890;
       --on-track-bg:  #0f1a15;
 
-      --accent:       #4a9eff;
-      --accent-dim:   #1a3a5c;
+      --accent:       #6cb4ff;
+      --accent-dim:   #142c47;
 
-      --carry-color:  #a67cff;
+      --carry-color:  #b591ff;
       --carry-bg:     #1a1530;
       --carry-border: #2a2040;
 
@@ -109,9 +109,9 @@
     .nav-badge {
       margin-left: auto; font-family: var(--font-mono); font-size: 10px;
       padding: 1px 6px; border-radius: 10px;
-      background: var(--overdue); color: white; font-weight: 500;
+      background: #c43131; color: #ffffff; font-weight: 500;
     }
-    .nav-badge.warn { background: var(--due-soon); }
+    .nav-badge.warn { background: var(--due-soon); color: #161006; }
     .nav-badge.neutral { background: var(--bg-raised); color: var(--text-muted); border: 1px solid var(--border); }
     .sidebar-footer { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--border); }
     .sidebar-footer-text { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); line-height: 1.6; }
@@ -129,8 +129,8 @@
     }
     .btn-ghost { color: var(--text-secondary); border: 1px solid var(--border); }
     .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-light); }
-    .btn-primary { background: var(--accent); color: white; }
-    .btn-primary:hover { background: #3a8eef; }
+    .btn-primary { background: var(--accent); color: #08121f; }
+    .btn-primary:hover { filter: brightness(1.08); }
 
     /* ── Tabs ───────────────────────────────────────────────────── */
     .tabs { display: flex; border-bottom: 1px solid var(--border); }
@@ -320,7 +320,7 @@
       justify-content: center; padding: 60px 20px; gap: 12px;
       color: var(--text-muted);
     }
-    .state-icon { font-size: 32px; opacity: 0.4; }
+    .state-icon { font-size: 32px; opacity: 0.85; }
     .state-text { font-size: 13px; font-family: var(--font-mono); }
 
     /* ── Context menu ───────────────────────────────────────────── */

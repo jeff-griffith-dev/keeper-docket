@@ -19,15 +19,15 @@
       --text-primary:   #edf0f4;
       --text-secondary: #b0b7c3;
       --text-muted:     #8f97a4;
-      --overdue:      #e05252;
+      --overdue:      #f46b6b;
       --overdue-bg:   #1f1214;
-      --due-soon:     #e09052;
+      --due-soon:     #ea9c5e;
       --due-soon-bg:  #1a1510;
-      --on-track:     #52a882;
+      --on-track:     #5eb890;
       --on-track-bg:  #0f1a15;
-      --accent:       #4a9eff;
-      --accent-dim:   #1a3a5c;
-      --carry-color:  #a67cff;
+      --accent:       #6cb4ff;
+      --accent-dim:   #142c47;
+      --carry-color:  #b591ff;
       --carry-bg:     #1a1530;
       --carry-border: #2a2040;
       --font-sans: 'IBM Plex Sans', sans-serif;
@@ -86,7 +86,7 @@
     .meeting-date { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
     .series-link { font-family: var(--font-mono); font-size: 11px; color: var(--accent); cursor: pointer; }
     .series-link:hover { opacity: 0.8; }
-    .meta-sep { color: var(--border-light); }
+    .meta-sep { color: var(--text-muted); }
 
     .status-badge { padding: 4px 12px; border-radius: var(--radius); font-family: var(--font-mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap; flex-shrink: 0; }
     .badge-draft     { background: #1f1810; color: var(--due-soon); border: 1px solid #2e2210; }
@@ -98,8 +98,8 @@
     .btn { padding: 6px 14px; border-radius: var(--radius); font-size: 12px; font-weight: 500; transition: all 0.1s; }
     .btn-ghost { color: var(--text-secondary); border: 1px solid var(--border); }
     .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--border-light); }
-    .btn-success { background: var(--on-track); color: white; }
-    .btn-success:hover { background: #42987a; }
+    .btn-success { background: var(--on-track); color: #071710; }
+    .btn-success:hover { background: #4fa881; color: #071710; }
     .btn-danger { color: var(--overdue); border: 1px solid var(--border); }
     .btn-danger:hover { background: var(--overdue-bg); border-color: var(--overdue); }
 
@@ -200,7 +200,7 @@
     .ai-due.overdue  { color: var(--overdue); font-weight: 500; }
     .ai-due.due-soon { color: var(--due-soon); }
     .ai-due.on-track { color: var(--text-muted); }
-    .meta-sep { color: var(--border-light); font-size: 10px; }
+    .meta-sep { color: var(--text-muted); font-size: 10px; }
 
     .ai-priority { font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 2px; white-space: nowrap; }
     .priority-4 { background: #2a1010; color: var(--overdue);  border: 1px solid #3a1515; }
@@ -276,7 +276,7 @@
 
     /* ── States ─────────────────────────────────────────────────── */
     .state-message { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; gap: 12px; color: var(--text-muted); }
-    .state-icon { font-size: 32px; opacity: 0.4; }
+    .state-icon { font-size: 32px; opacity: 0.85; }
     .state-text { font-size: 13px; font-family: var(--font-mono); }
 
     ::-webkit-scrollbar { width: 6px; }

@@ -71,8 +71,8 @@
         border-color: var(--accent, #4a9eff);
         outline: none;
       }
-      .pri-1 { background: #2a1010; color: #e05252; border: 1px solid #3a1515; }
-      .pri-2 { background: #1f1810; color: #e09052; border: 1px solid #2e2210; }
+      .pri-1 { background: #2a1010; color: #f46b6b; border: 1px solid #3a1515; }
+      .pri-2 { background: #1f1810; color: #ea9c5e; border: 1px solid #2e2210; }
       .pri-3 { background: #161d29; color: #7bb4ff; border: 1px solid #223047; }
       .pri-4 { background: #1e2127; color: #b0b7c3; border: 1px solid #2a2d35; }
       .pri-5 { background: #16181c; color: #8f97a4; border: 1px solid #2a2d35; }
@@ -223,11 +223,11 @@
         color: var(--text-secondary, #b0b7c3);
       }
       .ku-btn:hover { background: var(--bg-hover, #252830); color: var(--text-primary, #edf0f4); }
-      .ku-btn-primary { background: var(--accent, #4a9eff); border-color: var(--accent, #4a9eff); color: #08121f; }
-      .ku-btn-primary:hover { filter: brightness(1.08); color: #08121f; background: var(--accent, #4a9eff); }
-      .ku-btn-success { background: var(--on-track, #52a882); border-color: var(--on-track, #52a882); color: #071710; }
-      .ku-btn-success:hover { filter: brightness(1.08); color: #071710; background: var(--on-track, #52a882); }
-      .ku-btn-danger { background: var(--overdue-bg, #1f1214); border-color: var(--overdue, #e05252); color: var(--overdue, #e05252); }
+      .ku-btn-primary { background: var(--accent, #6cb4ff); border-color: var(--accent, #6cb4ff); color: #08121f; }
+      .ku-btn-primary:hover { filter: brightness(1.08); color: #08121f; background: var(--accent, #6cb4ff); }
+      .ku-btn-success { background: var(--on-track, #5eb890); border-color: var(--on-track, #5eb890); color: #071710; }
+      .ku-btn-success:hover { filter: brightness(1.08); color: #071710; background: var(--on-track, #5eb890); }
+      .ku-btn-danger { background: var(--overdue-bg, #1f1214); border-color: var(--overdue, #f46b6b); color: var(--overdue, #f46b6b); }
       .ku-btn-danger:hover { background: #331618; color: #ff8080; }
       .ku-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
